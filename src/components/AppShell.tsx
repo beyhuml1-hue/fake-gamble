@@ -75,7 +75,7 @@ export function AppShell() {
           <form className="lobby-side-search" onSubmit={event => {
             event.preventDefault();
             setOpen(false);
-            navigate("/gamble");
+            navigate("/");
           }}>
             <Icon name="search" />
             <input type="search" aria-label="Search games from sidebar" placeholder="Search games"
@@ -83,20 +83,20 @@ export function AppShell() {
           </form>
           <nav className="lobby-side-links" aria-label="Arcade navigation">
             <div>
-              <Link to="/gamble" className={location.pathname === "/gamble" ? lobbyNavClass("") : "nav-item"} aria-current={location.pathname === "/gamble" && !location.hash ? "page" : undefined}
-                onClick={resetSearch}><Icon name="casino" />Gamble</Link>
-              <Link to="/gamble#recent" className={lobbyNavClass("#recent")} aria-current={location.hash === "#recent" ? "page" : undefined}
+              <Link to="/" className={location.pathname === "/" ? lobbyNavClass("") : "nav-item"} aria-current={location.pathname === "/" && !location.hash ? "page" : undefined}
+                onClick={resetSearch}><Icon name="casino" />Home</Link>
+              <Link to="/#recent" className={lobbyNavClass("#recent")} aria-current={location.hash === "#recent" ? "page" : undefined}
                 onClick={resetSearch}><Icon name="stats" />Recently played</Link>
             </div>
             <div>
-              {arcadeCategories.map(item => <Link key={item.id} to={"/gamble#" + item.id}
+              {arcadeCategories.map(item => <Link key={item.id} to={"/#" + item.id}
                 className={lobbyNavClass("#" + item.id)} aria-current={location.hash === "#" + item.id ? "page" : undefined}
                 onClick={resetSearch}><Icon name={item.icon} />{item.label}</Link>)}
             </div>
             <div>
               <NavLink to="/race" className="nav-item"><Icon name="stats" />Leaderboard</NavLink>
               <NavLink to="/stats" className="nav-item"><Icon name="stats" />Stats</NavLink>
-              <Link to="/gamble#live-bets" className={lobbyNavClass("#live-bets")}><span className="live-nav-dot" />Live Bets</Link>
+              <Link to="/#live-bets" className={lobbyNavClass("#live-bets")}><span className="live-nav-dot" />Live Bets</Link>
             </div>
             <div>
               <NavLink to="/chat" className="nav-item"><Icon name="chat" />Community chat</NavLink>
@@ -112,7 +112,7 @@ export function AppShell() {
         </NavLink>
 
         <p className="nav-label">Play</p>
-        <NavLink to="/gamble" end className={({ isActive }) => (isActive ? "nav-item active" : "nav-item")}>
+        <NavLink to="/" end className={({ isActive }) => (isActive ? "nav-item active" : "nav-item")}>
           <Icon name="casino" />
           Casino
         </NavLink>
@@ -121,7 +121,7 @@ export function AppShell() {
           Stats
         </NavLink>
         <NavLink to="/race" className={({isActive}) => isActive?"nav-item active":"nav-item"}>Race</NavLink>
-        <NavLink className="nav-item" to="/gamble#live-bets">
+        <NavLink className="nav-item" to="/#live-bets">
           <span className="live-nav-dot" aria-hidden="true" />
           Live Bets
         </NavLink>
@@ -157,7 +157,7 @@ export function AppShell() {
             <span />
           </button>
           <NavLink to="/" className="mobile-brand" end>BlockBet</NavLink>
-          {arcadeChrome && <NavLink to="/gamble" className="lobby-header-games" onClick={resetSearch}>
+          {arcadeChrome && <NavLink to="/" className="lobby-header-games" onClick={resetSearch}>
             <Icon name="casino" />Games
           </NavLink>}
           <nav className="head-links">
@@ -168,7 +168,7 @@ export function AppShell() {
               Stats
             </NavLink>
             <NavLink to="/race">Race</NavLink>
-            <Link to="/gamble#live-bets">Live Bets <span className="head-live-dot" aria-hidden="true" /></Link>
+            <Link to="/#live-bets">Live Bets <span className="head-live-dot" aria-hidden="true" /></Link>
           </nav>
           {(!arcadeChrome || !isGuest || !canSignIn) && <div className="wallet-pill">
             <span className="usd-mark">$</span>
@@ -210,7 +210,6 @@ export function AppShell() {
             </button>
             {accountOpen && (
               <div className="account-menu">
-                <Link to="/" onClick={() => setAccountOpen(false)}>Choose game mode</Link>
                 <strong>{displayName || "Guest profile"}</strong>
                 <p className="account-menu-note">{isGuest ? "Saved only in this browser" : "Verified email"}</p>
                 {isGuest

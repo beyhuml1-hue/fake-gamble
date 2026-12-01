@@ -55,7 +55,7 @@ export function Play() {
   const { id } = useParams();
   if (id === "flip") return <Navigate to="/game/coinflip" replace />;
   const game = gameById(id);
-  if (!game) return <Navigate to="/gamble" replace />;
+  if (!game) return <Navigate to="/" replace />;
   const Page = PAGES[game.id];
   if (Page) return <Page key={game.id} />;
   if (game.id === "chess" || game.id === "connect-four" || game.id === "uno" || game.id === "pool")

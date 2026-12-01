@@ -50,7 +50,7 @@ function ClassicLobby(){
     </div>
     <div className="arcade-toolbar">
       <h2>Games</h2>
-      {import.meta.env.MODE !== "classic" && <a className="edition-link" href="/gamble">BlockBet Arcade</a>}
+      {import.meta.env.MODE !== "classic" && <a className="edition-link" href="/">BlockBet Arcade</a>}
       <div className="chip-row" role="group" aria-label="Game categories">
         {groups.map(item=><button type="button" key={item} aria-pressed={item===group} onClick={()=>setGroup(item)}>{item}</button>)}
       </div>
