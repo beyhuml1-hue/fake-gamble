@@ -64,7 +64,7 @@ export function HighlightPage(){
   <div className="highlight-buttons">
     <button className="bet-btn" type="button" onClick={()=>setCounter(n=>n+1)}>Replay animation</button>
     <button className="ghost-btn" type="button" onClick={()=>void navigator.clipboard.writeText(window.location.href).then(()=>setCopied(true)).catch(()=>setCopied(false))}>{copied?"Link copied":"Share result"}</button>
-    <Link to="/">Back to games</Link>
+    <Link to="/gamble">Back to games</Link>
   </div>
  </main>;
 }
