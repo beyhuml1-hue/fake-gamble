@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { Link, useLocation, useOutletContext } from "react-router-dom";
 import type { ShellContext } from "../components/AppShell";
 import { Icon } from "../components/Icons";
 import { GAMES, type GameId } from "../data/games";
+import { formatUSD } from "../lib/money";
 import { useWallet } from "../state/wallet";
 import { HomeSpotlight } from "./HomeSpotlight";
 import "./arcade-lobby.css";
@@ -22,29 +23,6 @@ const coverTones: Partial<Record<GameId, string>> = {
 };
 const historicNames = new Map([["derby", "pig-race"]]);
 type Game = (typeof GAMES)[number];
-
-function LinkedPlayerSkin({ player }: { player: string }) {
-  const [id, setId] = useState(player.startsWith(".") ? "" : player);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!/^\.[A-Za-z0-9_]{1,16}$/.test(player)) return;
-    const controller = new AbortController();
-    const gamertag = player.slice(1).replaceAll("_", " ");
-    fetch(`https://api.geysermc.org/v2/xbox/xuid/${encodeURIComponent(gamertag)}`,
-      { signal: controller.signal, referrerPolicy: "no-referrer" })
-      .then(response => response.ok ? response.json() : null)
-      .then(profile => {
-        if (typeof profile?.xuid !== "string" || !/^\d{1,20}$/.test(profile.xuid)) return;
-        const hex = BigInt(profile.xuid).toString(16).padStart(16, "0");
-        if (hex.length === 16) setId(`00000000-0000-0000-${hex.slice(0, 4)}-${hex.slice(4)}`);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [player]);
-  if (!id || failed) return null;
-  return <img className="lobby-player-skin" src={`https://mc-heads.net/body/${encodeURIComponent(id)}`}
-    alt={`${player}’s game skin`} referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
-}
 
 const newArt = new Set(["pump", "diamonds", "upgrader"]);
 const coverOrder = Object.keys(coverTones);
@@ -76,10 +54,9 @@ function GameRow({ title, icon, games }: {
 }
 
 export function ArcadeLobby() {
-  const { query, setQuery, donutCashier, openDonutCashier } = useOutletContext<ShellContext>();
-  const player = donutCashier.data?.wallet?.player;
+  const { query, setQuery } = useOutletContext<ShellContext>();
   const { hash } = useLocation();
-  const { history } = useWallet();
+  const { balance, history, openCashier } = useWallet();
   const searchRef = useRef<HTMLInputElement>(null);
   const category = hash.slice(1);
   const recentOnly = category === "recent";
@@ -108,24 +85,24 @@ export function ArcadeLobby() {
   return <section className="lobby arcade-lobby blockbet-lobby">
     <div className="arcade-hero">
       <section className="arcade-hero-card arcade-account">
-        {player && <LinkedPlayerSkin key={player} player={player} />}
+
         <h1>BlockBet Arcade</h1>
         <p>Explore all games and Packs.</p>
-        <Link className="lobby-cta" to="/#originals" onClick={() => setQuery("")}>Explore games</Link>
+        <Link className="lobby-cta" to="/gamble#originals" onClick={() => setQuery("")}>Explore games</Link>
       </section>
       <section className="arcade-hero-card lobby-wallet-card">
         <div className="arcade-art" data-game="account-coins" aria-hidden="true" />
-        <h2>DSMP Wallet</h2>
-        <p>Check your balance and recent activity.</p>
-        <button className="lobby-cta" type="button" onClick={openDonutCashier}>Open wallet</button>
+        <h2>Play USD Wallet</h2>
+        <p>{formatUSD(balance)}</p>
+        <button className="lobby-cta" type="button" onClick={openCashier}>Open wallet</button>
       </section>
     </div>
 
     <div className="arcade-toolbar">
       <nav className="lobby-tabs" aria-label="Game categories">
-        <Link to="/" aria-current={!active && !recentOnly ? "page" : undefined} onClick={() => setQuery("")}><Icon name="casino" />Lobby</Link>
+        <Link to="/gamble" aria-current={!active && !recentOnly ? "page" : undefined} onClick={() => setQuery("")}><Icon name="casino" />Lobby</Link>
         {arcadeCategories.map(item =>
-          <Link key={item.id} to={`/#${item.id}`} aria-current={active === item ? "page" : undefined}
+          <Link key={item.id} to={`/gamble#${item.id}`} aria-current={active === item ? "page" : undefined}
             onClick={() => setQuery("")}><Icon name={item.icon} />{item.label}</Link>)}
       </nav>
       <label className="lobby-game-search">

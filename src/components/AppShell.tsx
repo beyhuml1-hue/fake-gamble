@@ -4,14 +4,15 @@ import { GAMES, classic } from "../data/games";
 import { useAuth } from "./AuthProvider";
 import { sound } from "../lib/sound";
 import { useWallet } from "../state/wallet";
-import { DonutCashier, dsmp, useDonutCashier } from "./DonutCashier";
+import { Cashier } from "./Cashier";
+import { formatAmount } from "../lib/money";
 import { Icon } from "./Icons";
 import { Community } from "../pages/Community";
 import { arcadeCategories } from "../pages/ArcadeLobby";
 
 export type ShellContext = {
   query: string; setQuery: Dispatch<SetStateAction<string>>; muted: boolean; toggleSound: () => void;
-  donutCashier: ReturnType<typeof useDonutCashier>; openDonutCashier: () => void;
+
 };
 
 export function AppShell() {
@@ -24,14 +25,11 @@ export function AppShell() {
   }
   const { displayName, isGuest, canSignIn, logout, showSignIn, showSignUp } = useAuth();
   const [accountOpen, setAccountOpen] = useState(false);
-  const { cashierNonce } = useWallet();
+  const { balance, cashierNonce, openCashier } = useWallet();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [lobbyNavCollapsed, setLobbyNavCollapsed] = useState(false);
-  const donutCashier = useDonutCashier(!isGuest);
-  const donut = donutCashier.data;
-  const [donutOpen, setDonutOpen] = useState(false);
-  const promptedLink = useRef(false);
+  const [walletOpen, setWalletOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [muted, setMuted] = useState(() => sound.muted);
   const toggleSound = () => setMuted(sound.toggle());
@@ -53,27 +51,8 @@ export function AppShell() {
   }, [location.pathname, location.hash]);
 
   useEffect(() => {
-    if (cashierNonce > 0) setDonutOpen(true);
+    if (cashierNonce > 0) setWalletOpen(true);
   }, [cashierNonce]);
-
-  useEffect(() => {
-    if (donut?.configured && !donut.wallet && !promptedLink.current) {
-      promptedLink.current = true;
-      setDonutOpen(true);
-    }
-    if (isGuest) {
-      promptedLink.current = false;
-      setDonutOpen(false);
-    } else {
-      try {
-        if (sessionStorage.getItem("blockbet.return-to-wallet") === "yes") {
-          sessionStorage.removeItem("blockbet.return-to-wallet");
-          promptedLink.current = true;
-          setDonutOpen(true);
-        }
-      } catch { /* Storage may be blocked. */ }
-    }
-  }, [donut?.configured, donut?.wallet, isGuest]);
 
   const showChat = chatOpen && location.pathname !== "/chat";
   const arcadeChrome = !classic;
@@ -96,7 +75,7 @@ export function AppShell() {
           <form className="lobby-side-search" onSubmit={event => {
             event.preventDefault();
             setOpen(false);
-            navigate("/");
+            navigate("/gamble");
           }}>
             <Icon name="search" />
             <input type="search" aria-label="Search games from sidebar" placeholder="Search games"
@@ -104,20 +83,20 @@ export function AppShell() {
           </form>
           <nav className="lobby-side-links" aria-label="Arcade navigation">
             <div>
-              <Link to="/" className={location.pathname === "/" ? lobbyNavClass("") : "nav-item"} aria-current={location.pathname === "/" && !location.hash ? "page" : undefined}
-                onClick={resetSearch}><Icon name="casino" />Home</Link>
-              <Link to="/#recent" className={lobbyNavClass("#recent")} aria-current={location.hash === "#recent" ? "page" : undefined}
+              <Link to="/gamble" className={location.pathname === "/gamble" ? lobbyNavClass("") : "nav-item"} aria-current={location.pathname === "/gamble" && !location.hash ? "page" : undefined}
+                onClick={resetSearch}><Icon name="casino" />Gamble</Link>
+              <Link to="/gamble#recent" className={lobbyNavClass("#recent")} aria-current={location.hash === "#recent" ? "page" : undefined}
                 onClick={resetSearch}><Icon name="stats" />Recently played</Link>
             </div>
             <div>
-              {arcadeCategories.map(item => <Link key={item.id} to={"/#" + item.id}
+              {arcadeCategories.map(item => <Link key={item.id} to={"/gamble#" + item.id}
                 className={lobbyNavClass("#" + item.id)} aria-current={location.hash === "#" + item.id ? "page" : undefined}
                 onClick={resetSearch}><Icon name={item.icon} />{item.label}</Link>)}
             </div>
             <div>
               <NavLink to="/race" className="nav-item"><Icon name="stats" />Leaderboard</NavLink>
               <NavLink to="/stats" className="nav-item"><Icon name="stats" />Stats</NavLink>
-              <Link to="/#live-bets" className={lobbyNavClass("#live-bets")}><span className="live-nav-dot" />Live Bets</Link>
+              <Link to="/gamble#live-bets" className={lobbyNavClass("#live-bets")}><span className="live-nav-dot" />Live Bets</Link>
             </div>
             <div>
               <NavLink to="/chat" className="nav-item"><Icon name="chat" />Community chat</NavLink>
@@ -129,12 +108,11 @@ export function AppShell() {
           <span className="brand-mark">B</span>
           <span>
             <strong>BlockBet</strong>
-            <small>DonutSMP</small>
           </span>
         </NavLink>
 
         <p className="nav-label">Play</p>
-        <NavLink to="/" end className={({ isActive }) => (isActive ? "nav-item active" : "nav-item")}>
+        <NavLink to="/gamble" end className={({ isActive }) => (isActive ? "nav-item active" : "nav-item")}>
           <Icon name="casino" />
           Casino
         </NavLink>
@@ -143,7 +121,7 @@ export function AppShell() {
           Stats
         </NavLink>
         <NavLink to="/race" className={({isActive}) => isActive?"nav-item active":"nav-item"}>Race</NavLink>
-        <NavLink className="nav-item" to="/#live-bets">
+        <NavLink className="nav-item" to="/gamble#live-bets">
           <span className="live-nav-dot" aria-hidden="true" />
           Live Bets
         </NavLink>
@@ -179,7 +157,7 @@ export function AppShell() {
             <span />
           </button>
           <NavLink to="/" className="mobile-brand" end>BlockBet</NavLink>
-          {arcadeChrome && <NavLink to="/" className="lobby-header-games" onClick={resetSearch}>
+          {arcadeChrome && <NavLink to="/gamble" className="lobby-header-games" onClick={resetSearch}>
             <Icon name="casino" />Games
           </NavLink>}
           <nav className="head-links">
@@ -190,16 +168,16 @@ export function AppShell() {
               Stats
             </NavLink>
             <NavLink to="/race">Race</NavLink>
-            <a href="/#live-bets">Live Bets <span className="head-live-dot" aria-hidden="true" /></a>
+            <Link to="/gamble#live-bets">Live Bets <span className="head-live-dot" aria-hidden="true" /></Link>
           </nav>
           {(!arcadeChrome || !isGuest || !canSignIn) && <div className="wallet-pill">
             <span className="usd-mark">$</span>
             <span className="bal">
-              <strong>{dsmp(donut?.wallet?.balance ?? 0)}</strong>
-              <small>DonutSMP balance</small>
+              <strong>{formatAmount(balance)}</strong>
+              <small>Play USD balance</small>
             </span>
-            <button type="button" className="wallet-btn" aria-label="Open DSMP wallet"
-              onClick={() => setDonutOpen(true)}>
+            <button type="button" className="wallet-btn" aria-label="Open Play USD wallet"
+              onClick={openCashier}>
               Wallet
             </button>
           </div>}
@@ -232,6 +210,7 @@ export function AppShell() {
             </button>
             {accountOpen && (
               <div className="account-menu">
+                <Link to="/" onClick={() => setAccountOpen(false)}>Choose game mode</Link>
                 <strong>{displayName || "Guest profile"}</strong>
                 <p className="account-menu-note">{isGuest ? "Saved only in this browser" : "Verified email"}</p>
                 {isGuest
@@ -245,10 +224,9 @@ export function AppShell() {
         </header>
 
         <div className="content" ref={contentRef}>
-          <Outlet context={{ query, setQuery, muted, toggleSound, donutCashier,
-            openDonutCashier: () => setDonutOpen(true) } satisfies ShellContext} />
+          <Outlet context={{ query, setQuery, muted, toggleSound } satisfies ShellContext} />
           <footer className="site-foot">
-            <p>{donut?.configured ? "DonutSMP uses in-game currency. Only DSMP can be withdrawn." : "Play money only - no real value."}</p>
+            <p>Play money only · No cash value</p>
           </footer>
         </div>
       </div>
@@ -263,12 +241,7 @@ export function AppShell() {
         </header>
         <Community compact/>
       </aside>}
-      <DonutCashier open={donutOpen} onClose={() => setDonutOpen(false)} cashier={donutCashier} signedIn={!isGuest}
-        onSignIn={() => {
-          try { sessionStorage.setItem("blockbet.return-to-wallet", "yes"); } catch { /* Storage may be blocked. */ }
-          setDonutOpen(false);
-          showSignIn();
-        }} />
+      <Cashier open={walletOpen} onClose={() => setWalletOpen(false)} />
     </div>
   );
 }

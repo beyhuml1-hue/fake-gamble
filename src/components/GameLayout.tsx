@@ -28,7 +28,7 @@ export function GameLayout({ title, note, panel, children, headingAction, recent
   return (
     <section className="game-page play-surface" data-play={id} aria-label={title}>
       {!classic && <header className="arcade-game-heading">
-        <Link to="/">{id === "flight" ? "‹ Lobby" : "Games"}</Link>
+        <Link to="/gamble">{id === "flight" ? "‹ Lobby" : "Games"}</Link>
         <h1>{title}</h1>
         {headingAction}
       </header>}
@@ -44,7 +44,7 @@ export function GameLayout({ title, note, panel, children, headingAction, recent
           <span>{formatMult(row.payout / row.wager)}</span>
         </article>)}</div>
       </section>)}
-      {footer ?? <div className="play-footer"><Link to="/">‹ Games</Link><span>{note}</span></div>}
+      {footer ?? <div className="play-footer"><Link to="/gamble">‹ Games</Link><span>{note}</span></div>}
     </section>
   );
 }

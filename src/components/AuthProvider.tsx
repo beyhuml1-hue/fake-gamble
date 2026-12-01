@@ -64,7 +64,7 @@ export function AuthProvider({ children }: { children: (key: string, adjustment?
             return;
           }
         } catch { /* No active session. */ }
-        if (alive) setPhase("guest");
+        if (alive) setPhase("login");
       } catch {
         if (alive) setPhase("guest");
       }
@@ -193,15 +193,23 @@ export function AuthProvider({ children }: { children: (key: string, adjustment?
     </div></div>;
   }
 
+  if (phase === "guest") {
+    return <main className="auth-screen"><section className="auth-card">
+      <h1>BlockBet</h1>
+      <p role="alert">Sign-in is temporarily unavailable.</p>
+      <button className="bet-btn auth-submit" type="button" onClick={() => window.location.reload()}>Try again</button>
+    </section></main>;
+  }
+
   return (
     <AuthContext.Provider value={context}>
-    <div className="auth-app" inert={editing}>{children(signedIn ? account?.email ?? email : "phone", signedIn ? account?.balanceAdjustment : null)}</div>
-    {editing && <div className="auth-screen auth-overlay" onKeyDown={event=>{if(event.key==="Escape"&&!busy)setPhase("guest");}}>
-      <section className="auth-card" role="dialog" aria-modal="true" aria-labelledby="auth-dialog-title">
+    {signedIn && <div className="auth-app">{children(account?.email ?? email, account?.balanceAdjustment)}</div>}
+    {editing && <div className="auth-screen">
+      <section className="auth-card" aria-labelledby="auth-dialog-title">
         <div className="auth-heading">
           <span className="auth-logo">B</span>
           <div><strong>BlockBet</strong><small>Player account</small></div>
-          <button type="button" className="auth-close" disabled={busy} aria-label="Close sign-in" onClick={()=>setPhase("guest")}>&times;</button>
+
         </div>
         {phase === "verify" ? (
           <>
@@ -252,9 +260,7 @@ export function AuthProvider({ children }: { children: (key: string, adjustment?
         )}
         {notice && <p className="auth-notice" role="status">{notice}</p>}
         {error && <p className="auth-error" role="alert">{error}</p>}
-        <button className="auth-guest-link" type="button" onClick={() => setPhase("guest")}>
-          Continue as guest <span aria-hidden="true">→</span>
-        </button>
+
         <p className="auth-fineprint">18+ · Play USD is simulated.</p>
       </section>
     </div>}

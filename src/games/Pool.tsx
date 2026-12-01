@@ -178,7 +178,7 @@ export function Pool() {
       <label>Shot power <input aria-label="Shot power" type="range" min="1" max="100" value={power} disabled={moving} onChange={event=>setPower(Number(event.target.value))}/><b>{power}%</b></label>
       <div className="pool-fine-aim"><button type="button" disabled={moving} aria-label="Aim left" onClick={()=>setAngle(angle-Math.PI/360)}>↶</button><span>Fine aim</span><button type="button" disabled={moving} aria-label="Aim right" onClick={()=>setAngle(angle+Math.PI/360)}>↷</button></div>
       <button className="bet-btn" type="button" disabled={moving||Boolean(result)} onClick={shoot}>{moving?"In motion…":"Shoot"}</button>
-      {result && <Link className="ghost-btn" to="/">Back to lobby</Link>}
+      {result && <Link className="ghost-btn" to="/gamble">Back to lobby</Link>}
       <button className="ghost-btn" type="button" onClick={reset}>New rack</button>
     </div>
   </div>;
