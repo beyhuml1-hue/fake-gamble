@@ -88,7 +88,7 @@ export function ArcadeLobby() {
 
         <h1>BlockBet Arcade</h1>
         <p>Explore all games and Packs.</p>
-        <Link className="lobby-cta" to="/gamble#originals" onClick={() => setQuery("")}>Explore games</Link>
+        <Link className="lobby-cta" to="/#originals" onClick={() => setQuery("")}>Explore games</Link>
       </section>
       <section className="arcade-hero-card lobby-wallet-card">
         <div className="arcade-art" data-game="account-coins" aria-hidden="true" />
@@ -100,9 +100,9 @@ export function ArcadeLobby() {
 
     <div className="arcade-toolbar">
       <nav className="lobby-tabs" aria-label="Game categories">
-        <Link to="/gamble" aria-current={!active && !recentOnly ? "page" : undefined} onClick={() => setQuery("")}><Icon name="casino" />Lobby</Link>
+        <Link to="/" aria-current={!active && !recentOnly ? "page" : undefined} onClick={() => setQuery("")}><Icon name="casino" />Lobby</Link>
         {arcadeCategories.map(item =>
-          <Link key={item.id} to={`/gamble#${item.id}`} aria-current={active === item ? "page" : undefined}
+          <Link key={item.id} to={`/#${item.id}`} aria-current={active === item ? "page" : undefined}
             onClick={() => setQuery("")}><Icon name={item.icon} />{item.label}</Link>)}
       </nav>
       <label className="lobby-game-search">

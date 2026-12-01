@@ -7,7 +7,7 @@ const board=readFileSync(new URL("../src/games/BoardArcade.tsx",import.meta.url)
 const styles=readFileSync(new URL("../src/game-screens.css",import.meta.url),"utf8");
 
 test("Chess and Uno run wallet-backed wagers instead of practice lobbies",()=>{
-  assert.doesNotMatch(board.slice(board.indexOf("export function BoardArcade")),/PracticeBoard|Create practice game|Leave practice game|Create a practice game/);
+  assert.doesNotMatch(board,/PracticeBoard|Create practice game|Leave practice game|Create a practice game/);
   assert.match(board,/\? <Multiplayer game=\{game\} \/>/);
   assert.match(board,/: <WagerBoard game=\{game\} \/>/);
   assert.match(board,/betCents\(amount,wallet\.balance\)/);
@@ -24,7 +24,7 @@ test("Both computer games settle finished rounds and cannot reset for free",()=>
   assert.match(board,/if\(locked\|\|ended\|\|board\.turn\(\)!=="w"\)return;/);
   assert.match(board,/if\(state\.result\) onFinish\(state\.result==="Draw\."/);
   assert.match(board,/if\(locked\|\|state\.result\)return;/);
-  // Legacy ConnectFour (now routed to PvP) still has a separate reset button.\n  assert.doesNotMatch(board.slice(board.indexOf("function ChessBoard"),board.indexOf("export function PracticeBoard")),/>New game<\/button>/);
+  // Legacy ConnectFour (now routed to PvP) still has a separate reset button.\n  assert.doesNotMatch(board.slice(board.indexOf("function ChessBoard"),board.indexOf("const boards=")),/>New game<\/button>/);
 });
 test("Mobile game controls stay ahead of the board without replacing theme",()=>{
   assert.match(styles,/data-play="chess"\] \.game-stage/);

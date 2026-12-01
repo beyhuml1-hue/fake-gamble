@@ -140,14 +140,6 @@ function Uno({onFinish,locked}:BoardProps){
     <div className="arcade-moves"><button type="button" className="ghost-btn" disabled={locked||Boolean(state.result)} onClick={()=>turn()}>Draw and pass</button></div>
   </>;
 }
-export function PracticeBoard({ game }: { game: "chess" | "connect-four" }) {
-  const [round, setRound] = useState(0);
-  return game === "connect-four" ? <ConnectFour /> : <>
-    <ChessBoard key={round} locked={false} onFinish={() => {}} />
-    <button className="ghost-btn" type="button" onClick={() => setRound(value => value + 1)}>New game</button>
-  </>;
-}
-
 const boards={chess:["Chess","Classic chess against a computer rival.",ChessBoard],
   "connect-four":["Connect Four","Pick a column and connect four discs first.",ConnectFour],
   uno:["Uno","Number-card rules. Match color or number and empty your hand.",Uno],
