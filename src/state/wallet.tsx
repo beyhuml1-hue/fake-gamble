@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { CARD_START_CENTS } from "../lib/card";
-import { MAX_BALANCE, START_CENTS } from "../lib/money";
+import { MAX_BALANCE, MIN_BET, START_CENTS } from "../lib/money";
 import type { BalanceAdjustment } from "../components/AuthProvider";
 import { sound } from "../lib/sound";
 
@@ -53,6 +53,7 @@ type WalletValue = {
   credit: (cents: number) => number;
   record: (game: string, wager: number, payout: number) => void;
   openCashier: () => void;
+  resetBalance: () => Promise<string | null>;
   depositFromCard: (cents: number) => string | null;
   withdrawToCard: (cents: number) => string | null;
 };
@@ -221,7 +222,7 @@ export function WalletProvider({ email, children, adjustment }: {
     try{
       let response=await fetch("/api/auth/playusd",{cache:"no-store",credentials:"same-origin"});
       if(!response.ok)return null;
-      let data=await response.json() as {ready?:boolean;balance?:number;generation?:number};
+      let data=await response.json() as {ready?:boolean;balance?:number;generation?:number;seasonStart?:number};
       if(!data.ready){
         response=await fetch("/api/auth/playusd",{
           method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
@@ -231,7 +232,10 @@ export function WalletProvider({ email, children, adjustment }: {
         data=await response.json();
       }
       if(typeof data.balance!=="number"||!Number.isSafeInteger(data.balance)||data.balance<0||data.balance>MAX_BALANCE)return null;
-      generationRef.current=data.generation??1;
+      const generation=data.generation??1;
+      if(generation<generationRef.current)return null;
+      if(generation>generationRef.current)opsRef.current=opsRef.current.filter(op=>(op.generation??1)>=generation);
+      generationRef.current=generation;
       walletReadyRef.current=true;
       setWalletReady(true);
       if(opsRef.current.length){
@@ -244,7 +248,8 @@ export function WalletProvider({ email, children, adjustment }: {
       }
       if(Number.isSafeInteger(data.balance)&&data.balance!>=0&&data.balance!<=MAX_BALANCE&&!opsRef.current.length){
         balanceRef.current=data.balance!;
-        setSaved(prev=>({...prev,balance:data.balance!,generation:generationRef.current}));
+        setSaved(prev=>({...prev,balance:data.balance!,generation:generationRef.current,pendingOps:opsRef.current,
+          history:data.seasonStart?prev.history.filter(row=>row.at>=data.seasonStart!):prev.history}));
         return data.balance!;
       }
     }catch{/* Network failure is retried; pending operations remain on disk. */}
@@ -350,6 +355,30 @@ export function WalletProvider({ email, children, adjustment }: {
       }
     },
     openCashier: () => setCashierNonce((n) => n + 1),
+    resetBalance: async () => {
+      if (balanceRef.current >= MIN_BET) return "Use your remaining Play USD before resetting.";
+      if (email === "phone") {
+        balanceRef.current = START_CENTS;
+        setSaved(prev => ({ ...prev, balance: START_CENTS }));
+        return null;
+      }
+      if (!walletReadyRef.current || !await flushGameOps()) return "Your wallet is still syncing. Try again in a moment.";
+      try {
+        const response = await fetch("/api/auth/playusd", {
+          method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reset", generation: generationRef.current }),
+        });
+        const data = await response.json() as { balance?: number; generation?: number; error?: string };
+        if (!response.ok || data.balance === undefined || data.generation === undefined)
+          return data.error || "Could not reset the wallet.";
+        generationRef.current = data.generation;
+        balanceRef.current = data.balance;
+        setSaved(prev => ({ ...prev, balance: data.balance!, generation: data.generation! }));
+        return null;
+      } catch {
+        return "Could not reset the wallet. Try again.";
+      }
+    },
     depositFromCard: (_cents) => "Top-ups are disabled. Receive a transfer or join Rain.",
     withdrawToCard: (cents) => {
       if (cents < 100) return "Minimum withdrawal is $1.00.";

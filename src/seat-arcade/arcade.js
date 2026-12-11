@@ -1,3 +1,5 @@
+import { mountRankModel, rankFallback, stopRankModel } from "./rank-models";
+
 export function mountArcade(app, layer, toastNode, games, getState, onAction, onSlots) {
 const controller = new AbortController();
 function listen(target, type, handler, options = {}) {
@@ -76,13 +78,28 @@ function catalogueGrid(title,list){return '<section class="shelf catalogue-secti
 
 listen(window,'resize',()=>closeDropdown());listen(window,'scroll',e=>{if(activeDropdown&&e.target!==activeDropdown.menu&&!activeDropdown.menu.contains(e.target instanceof Node?e.target:null))closeDropdown()},{capture:true,passive:true});
 listen(document,'keydown',e=>{if(!activeDropdown)return;const options=[...activeDropdown.menu.querySelectorAll('.site-option')],i=options.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeDropdown(true)}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const j=e.key==='Home'?0:e.key==='End'?options.length-1:e.key==='ArrowDown'?(i+1)%options.length:(i-1+options.length)%options.length;options[j]?.focus()}else if(e.key==='Tab')closeDropdown()});
-function lobby(){let list=games.filter(g=>(category==='all'||category===g[2]||category==='recent'&&recent.includes(g[0])||category==='favourites'&&favs.has(g[0]))&&g[1].toLowerCase().includes(query.toLowerCase()));if(sort==='az')list.sort((a,b)=>a[1].localeCompare(b[1]));if(sort==='za')list.sort((a,b)=>b[1].localeCompare(a[1]));const all=category==='all'&&!query;return ('<div class="banner-carousel"><div class="banners banner-track"><button class="banner" data-act="cat:arcade"><div><span class="tag">'+I('gift').replace('<svg','<svg style="width:12px;height:12px"')+' BlockBet</span><h2>Play with<br>Play USD</h2><p>Explore BlockBet Originals</p></div></button><a class="banner" href="#/chat"><div><span class="tag">'+I('bell')+' Announcement</span><h2>Join our<br>community</h2><p>For news and community updates</p></div></a></div><div class="banner-dots"><button class="banner-dot" data-act="banner:0" aria-label="First banner" aria-current="true"></button><button class="banner-dot" data-act="banner:1" aria-label="Second banner" aria-current="false"></button></div></div>')+'<nav class="categories" aria-label="Game categories">'+groups.map(g=>btn(g[1],'cat:'+g[0],'category'+(category===g[0]?' active':''),g[2])).join('')+'</nav><div class="toolbar"><button type="button" class="mobile-search-toggle round" data-act="mobile-search" aria-label="Search games">'+I('search')+'</button><label class="search">'+I('search')+'<input id="search" type="search" aria-label="Search games" placeholder="Search game" value="'+esc(query)+'"></label>'+siteSelect('sort','Sort games')+siteSelect('filter','Filter games')+''+'<div class="toolbar-end"><button type="button" class="pill random-icon" data-act="random" aria-label="Random game">'+I('diefilled')+'<span>Random</span></button><button type="button" class="pill density-icon" data-act="card-density" aria-label="Change card size" aria-pressed="'+(stored('blockbet-density',3)===4)+'">'+I('tune')+'</button></div>'+'</div><div id="shelves">'+shelves(list,all)+'</div>'+history()}
+function lobby(){let list=games.filter(g=>(category==='all'||category===g[2]||category==='recent'&&recent.includes(g[0])||category==='favourites'&&favs.has(g[0]))&&g[1].toLowerCase().includes(query.toLowerCase()));if(sort==='az')list.sort((a,b)=>a[1].localeCompare(b[1]));if(sort==='za')list.sort((a,b)=>b[1].localeCompare(a[1]));const all=category==='all'&&!query;return ('<div class="banner-carousel"><div class="banners banner-track"><button class="banner" data-act="cat:arcade"><div><span class="tag">'+I('gift').replace('<svg','<svg style="width:12px;height:12px"')+' BlockBet</span><h2>Play with<br>Play USD</h2><p>Explore BlockBet Originals</p></div></button></div></div>')+'<nav class="categories" aria-label="Game categories">'+groups.map(g=>btn(g[1],'cat:'+g[0],'category'+(category===g[0]?' active':''),g[2])).join('')+'</nav><div class="toolbar"><button type="button" class="mobile-search-toggle round" data-act="mobile-search" aria-label="Search games">'+I('search')+'</button><label class="search">'+I('search')+'<input id="search" type="search" aria-label="Search games" placeholder="Search game" value="'+esc(query)+'"></label>'+siteSelect('sort','Sort games')+siteSelect('filter','Filter games')+''+'<div class="toolbar-end"><button type="button" class="pill random-icon" data-act="random" aria-label="Random game">'+I('diefilled')+'<span>Random</span></button><button type="button" class="pill density-icon" data-act="card-density" aria-label="Change card size" aria-pressed="'+(stored('blockbet-density',3)===4)+'">'+I('tune')+'</button></div>'+'</div><div id="shelves">'+shelves(list,all)+'</div>'+history()}
 function shelves(list,all){if(!all)return catalogueGrid(query?'Search results':groups.find(x=>x[0]===category)?.[1]||'Games',list);return (recent.length?shelf('Jump back in','history',recent.map(id=>games.find(g=>g[0]===id)).filter(Boolean),'recent'):'')+shelf('Originals','originals',list.filter(g=>g[2]==='arcade'),'originals')+shelf('Table games','cards',list.filter(g=>g[2]==='tables'),'tables')+shelf('Packs','box',list.filter(g=>g[2]==='packs'),'packs')}
+const tiers = [
+ { kind:'base', title:'Base', xp:0, perk:'Access all Play USD games' },
+ { kind:'bronze', title:'Bronze', xp:1000, perk:'Bronze 3D emblem' },
+ { kind:'silver', title:'Silver', xp:5000, perk:'Silver 3D emblem' },
+ { kind:'gold', title:'Gold', xp:25000, perk:'Animated gold emblem' },
+ { kind:'platinum', title:'Platinum', xp:100000, perk:'Platinum 3D emblem' },
+ { kind:'emerald', title:'Emerald', xp:300000, perk:'Emerald 3D emblem' },
+ { kind:'diamond', title:'Diamond', xp:750000, perk:'Diamond 3D emblem' },
+ { kind:'obsidian', title:'Obsidian', xp:1500000, perk:'Obsidian 3D emblem' },
+];
+let tierIndex=0, rankKey='';
+function currentTier(xp){return tiers.findLastIndex(tier=>xp>=tier.xp)}
 let affiliateBack='/';
 function affiliate(){return '<section class="affiliate"><div class="aff-heading">'+btn('','aff-back','round aff-back','back')+'<h1>Affiliates</h1></div><div class="empty">There is no active affiliate program.</div></section>'}
 function redeem(){return '<section class="redeem"><h1 class="page-title">Redeem a code</h1><div class="empty">There are no active promo codes.</div></section>'}
-function wallet(){return '<div class="pop wallet" role="dialog" aria-label="Play USD wallet"><div class="balance-title">Play USD balance</div><div class="big-number">'+usd(getState().balance)+'</div><div class="wallet-row"><span class="coin">$</span><div><strong>Play USD</strong><small>Play money · No cash value</small></div></div>'+btn('Close','close-wallet','pill')+'</div>'}
-function account(){const state=getState();return '<div class="pop menu" role="dialog" aria-label="Account menu">'+(state.isGuest?btn('Log in','sign-in','','person')+btn('Register','sign-up','','person'):'<p>'+esc(state.displayName||'BlockBet player')+'</p>'+btn('Account details','account-details','','person')+btn('Transactions','transactions','','receipt')+btn('Sign out','sign-out','logout','logout'))+'<hr>'+btn('Rewards','rewards','','gift')+btn('Play control','responsible','','shield')+'</div>'}
+function wallet(){const state=getState();return '<div class="pop wallet" role="dialog" aria-label="Play USD wallet"><div class="balance-title">Play USD balance</div><div class="big-number">'+usd(getState().balance)+'</div><div class="wallet-row"><span class="coin">$</span><div><strong>Play USD</strong><small>Play money · No cash value</small></div></div>'+'<p class="wallet-reset-help">Reset is available when your balance is below $0.10.</p>'+
+  '<button type="button" class="pill primary" data-act="reset-wallet" '+(state.balance>=10||state.resetting?'disabled':'')+'>'+(state.resetting?'Resetting…':'Reset to 100K')+'</button>'+
+  btn('Send Play USD','chat','pill')+btn('Close','close-wallet','pill')+
+  (state.walletNotice?'<p role="status">'+esc(state.walletNotice)+'</p>':'')+'</div>'}
+function account(){const state=getState();return '<div class="pop menu" role="dialog" aria-label="Account menu">'+(state.isGuest?btn('Log in','sign-in','','person')+btn('Register','sign-up','','person'):'<p>'+esc(state.displayName||'BlockBet player')+' · '+tiers[currentTier(state.xp)].title+'</p>'+btn('Account details','account-details','','person')+btn('Transactions','transactions','','receipt')+btn('Sign out','sign-out','logout','logout'))+'<hr>'+btn('Rewards','rewards','','gift')+btn('Play control','responsible','','shield')+'</div>'}
 function gameRoom(id){
  const game=games.find(g=>g[0]===id);
  if(!game)return '<div class="empty">Game not found. '+btn('Back to lobby','home','pill')+'</div>';
@@ -91,7 +108,7 @@ function gameRoom(id){
 function mobileLayout(){return matchMedia('(max-width:680px)').matches}
 let bannerIndex=0,bannerTimer=0,bannerNode=null;
 function updateBanner(index,animate=true){const track=document.querySelector('.banner-track');if(!track)return;bannerIndex=Math.max(0,Math.min(1,index));track.scrollTo({left:bannerIndex*track.clientWidth,behavior:animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});document.querySelectorAll('.banner-dot').forEach((b,i)=>b.setAttribute('aria-current',String(i===bannerIndex)))}
-function setupBanners(){const track=document.querySelector('.banner-track');if(track===bannerNode)return;clearInterval(bannerTimer);bannerNode=track;if(!track)return;bannerIndex=0;let frame=0;track.addEventListener('scroll',()=>{if(frame)return;frame=requestAnimationFrame(()=>{frame=0;if(!track.clientWidth)return;bannerIndex=Math.max(0,Math.min(1,Math.round(track.scrollLeft/track.clientWidth)));document.querySelectorAll('.banner-dot').forEach((b,i)=>b.setAttribute('aria-current',String(i===bannerIndex)))})},{passive:true});if(!matchMedia('(prefers-reduced-motion: reduce)').matches)bannerTimer=setInterval(()=>{if(mobileLayout()&&!document.hidden&&track.isConnected&&!modal&&!pop&&track.getBoundingClientRect().bottom>0&&track.getBoundingClientRect().top<innerHeight&&!track.matches(':focus-within'))updateBanner(1-bannerIndex)},6500)}
+function setupBanners(){const track=document.querySelector('.banner-track');if(track===bannerNode||!track||track.children.length<2)return;clearInterval(bannerTimer);bannerNode=track;if(!track)return;bannerIndex=0;let frame=0;track.addEventListener('scroll',()=>{if(frame)return;frame=requestAnimationFrame(()=>{frame=0;if(!track.clientWidth)return;bannerIndex=Math.max(0,Math.min(1,Math.round(track.scrollLeft/track.clientWidth)));document.querySelectorAll('.banner-dot').forEach((b,i)=>b.setAttribute('aria-current',String(i===bannerIndex)))})},{passive:true});if(!matchMedia('(prefers-reduced-motion: reduce)').matches)bannerTimer=setInterval(()=>{if(mobileLayout()&&!document.hidden&&track.isConnected&&!modal&&!pop&&track.getBoundingClientRect().bottom>0&&track.getBoundingClientRect().top<innerHeight&&!track.matches(':focus-within'))updateBanner(1-bannerIndex)},6500)}
 let mobileMenuOpen=false,mobileMenuTimer=0;
 function mobileTabIndex(p){if(mobileMenuOpen)return 0;if(modal==='rewards'||modal==='tiers')return 2;if(chat||p==='/chat')return 3;if(p==='/menu'||p==='/account'||p==='/affiliate'||p==='/promo/redeem')return 0;return 1}
 function mobileNav(p){return '<nav class="mobile-nav" aria-label="Mobile navigation" style="--nav-index:'+mobileTabIndex(p)+'"><span class="mobile-nav-indicator" aria-hidden="true"><span class="mobile-nav-indicator-core"></span></span>'+[['Menu','navmenu','mobile-menu'],['Casino','spade','home'],['Rewards','navgift','rewards'],['Chat','navchat','mobile-chat']].map(([label,icon,action],i)=>btn('<span>'+label+'</span>',action,'mobile-tab'+(i===mobileTabIndex(p)?' active':''),icon)).join('')+'</nav>'}
@@ -199,7 +216,7 @@ closeDropdown();if(path()==='/chat'){chat=true;}const p=path();
 if(!app.querySelector('.shell')){app.innerHTML='<div class="shell"><aside class="rail" aria-label="Main navigation"></aside><div class="container"><header class="top"></header><main></main><footer class="footer"><span>BlockBet</span><span>Play money · No cash value</span></footer></div><div id="chat-slot"></div><div id="mobile-nav-slot"></div></div>';renderKeys={rail:'',header:'',page:'',history:'',chat:null}}
 const shell=app.firstElementChild;shell.classList.toggle('small',compact);
 const rk=JSON.stringify([p,category,chat]);if(renderKeys.rail!==rk){shell.querySelector('.rail').innerHTML='<div class="rail-toggle">'+btn('','rail','round','menu')+'</div>'+nav('Lobby','home','home',p==='/'&&category==='all')+nav('Recents','history','cat:recent',category==='recent'&&(p==='/'||p.startsWith('/category/')))+nav('Favourites','heart','cat:favourites',category==='favourites'&&(p==='/'||p.startsWith('/category/')))+nav('My bets','receipt','mybets',p==='/history')+nav('Originals','dice','cat:arcade',category==='arcade'&&(p==='/'||p.startsWith('/category/')))+'<span class="nav-label">Games</span>'+nav('Table games','cards','cat:tables',category==='tables'&&(p==='/'||p.startsWith('/category/')))+nav('Packs','box','cat:packs',category==='packs'&&(p==='/'||p.startsWith('/category/')))+'<hr><span class="nav-label">Other</span>'+nav('Rewards','gift','rewards',false)+nav('Affiliate','users','affiliate',p==='/affiliate')+nav('Redeem code','ticket','promo',p==='/promo/redeem')+nav('Chat','chat','chat',chat)+nav('Leaderboard','history','race',p==='/race')+nav('Stats','history','stats',p==='/stats')+'';renderKeys.rail=rk}
-const state=getState();const hk=JSON.stringify([pop,sub,state.balance,state.isGuest,state.displayName,state.canSignIn]);if(renderKeys.header!==hk){shell.querySelector('.top').innerHTML='<a href="#/" class="brand" aria-label="BlockBet home"><span class="mobile-brand">BB</span><span class="desktop-brand">BLOCK<em>BET</em></span></a><div class="center">'+btn('','rewards','round','gift')+'<div class="cluster">'+btn(usd(state.balance)+' '+I('caret'),'wallet','pill balance-button','coin')+btn('WALLET','wallet','pill primary','walletfilled')+(state.isGuest&&state.canSignIn?btn('Log in','sign-in','pill')+btn('Register','sign-up','pill primary'):btn(esc(state.displayName||'Account')+' ▾','account','profile-button'))+'</div>'+btn('','notifications','round','bell')+'</div><div class="right">'+btn('','focus-search','round','search')+btn('','chat','round','chat')+'</div>'+(pop==='wallet'?wallet():pop==='account'?account():'')+'';renderKeys.header=hk}
+const state=getState();const hk=JSON.stringify([pop,sub,state.balance,state.isGuest,state.displayName,state.canSignIn,state.resetting,state.walletNotice]);if(renderKeys.header!==hk){shell.querySelector('.top').innerHTML='<a href="#/" class="brand" aria-label="BlockBet home"><span class="mobile-brand">BB</span><span class="desktop-brand">BLOCK<em>BET</em></span></a><div class="center">'+btn('','rewards','round','gift')+'<div class="cluster">'+btn(usd(state.balance)+' '+I('caret'),'wallet','pill balance-button','coin')+btn('WALLET','wallet','pill primary','walletfilled')+(state.isGuest&&state.canSignIn?btn('Log in','sign-in','pill')+btn('Register','sign-up','pill primary'):btn(esc(state.displayName||'Account')+' ▾','account','profile-button'))+'</div>'+btn('','notifications','round','bell')+'</div><div class="right">'+btn('','focus-search','round','search')+btn('','chat','round','chat')+'</div>'+(pop==='wallet'?wallet():pop==='account'?account():'')+'';renderKeys.header=hk}
 const pk=pageKey(),historyKey=JSON.stringify([tab,limit,state.history,state.liveBets,state.feedError]);const body=shell.querySelector('main');
 if(renderKeys.page!==pk){body.innerHTML=''+(p==='/game/flip'?gameRoom('coinflip'):p.startsWith('/game/')?gameRoom(p.slice(6)):p==='/menu'?fullMenu():p==='/account'?fullAccount():p==='/chat'?fullChat():p==='/affiliate'?affiliate():p==='/promo/redeem'?redeem():['/race','/stats','/highlight'].includes(p)?'<div data-blockbet-page></div>':p==='/history'?'<h1 class="page-title">My bets</h1>'+history():lobby())+'';renderKeys.page=pk;renderKeys.history=historyKey;setupBanners();animateMobileRoute(body,p)}
 else if(renderKeys.history!==historyKey){const historyNode=body.querySelector('#history');if(historyNode)historyNode.outerHTML=history();renderKeys.history=historyKey}
@@ -212,10 +229,29 @@ listen(window.visualViewport,'resize',viewportSync);listen(window.visualViewport
 
 function renderModal(){
  syncMobileNav();
- if(!modal){layer.innerHTML='';return}
+ if(!modal){stopRankModel();rankKey='';layer.innerHTML='';return}
  const state=getState();
+ if(modal==='rewards'){
+   const key=tierIndex+':'+state.xp;
+   if(key===rankKey)return;
+   rankKey=key;
+   stopRankModel();
+   const tier=tiers[tierIndex], current=currentTier(state.xp), platinum=tier.kind==='platinum';
+   const body='<div class="rank-model" role="img" aria-label="'+tier.title+' 3D emblem">'+
+     (tier.kind==='silver'||platinum?rankFallback(platinum):'<span class="rank-unavailable">3D model requires WebGL</span>')+
+     '<canvas aria-hidden="true"></canvas></div>'+
+     '<h2 class="tier-name">'+tier.title+'</h2><span class="tier-label">'+(tierIndex===current?'Your rank':tierIndex>current?'Locked':'Unlocked')+'</span>'+
+     '<div class="tier-navigation">'+btn('','tier-prev','round','prevfilled')+
+     '<div class="tier-dots">'+tiers.map((item,i)=>'<button type="button" data-act="tier-select:'+i+'" aria-label="'+item.title+'" aria-current="'+(i===tierIndex)+'"></button>').join('')+'</div>'+
+     btn('','tier-next','round','nextfilled')+'</div><p>'+tier.xp.toLocaleString()+' XP · '+tier.perk+'</p><p>Your XP: '+state.xp.toLocaleString()+
+     ' · Earn 1 XP per $1 wagered in settled Play USD games.</p>';
+   layer.innerHTML=dialog('Ranks',body,'tier-dialog');
+   mountRankModel(layer.querySelector('.rank-model'),platinum,tier.kind);
+   return;
+ }
+ if(rankKey){rankKey='';stopRankModel()}
+
  const panels={
-  rewards:['Rewards','House wagers earn Play USD rakeback. View your balance in the wallet.'],
   'account-details':['Account details',state.isGuest?'Sign in to view your account.':state.displayName||'Verified BlockBet account'],
   notifications:['Notifications','View account activity and wallet notices from your wallet.'],
   preferences:['Preferences','Change game card size or collapse the navigation from the lobby.'],
@@ -229,6 +265,12 @@ function renderModal(){
 }
 function toast(text,title='BlockBet'){const e=toastNode;e.innerHTML='<div class="toast" role="status"><strong>'+esc(title)+'</strong>'+esc(text)+'</div>';clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.innerHTML='',4000)}
 function handle(a){
+ if(a==='reset-wallet'){onAction(a);return}
+ if(a==='rewards'){pop='';modal='rewards';tierIndex=currentTier(getState().xp);render();return}
+ if(a==='tier-prev'||a==='tier-next'||a.startsWith('tier-select:')){
+  tierIndex=Math.max(0,Math.min(tiers.length-1,a==='tier-prev'?tierIndex-1:a==='tier-next'?tierIndex+1:Number(a.slice(12))));
+  renderModal();return
+ }
  if(a==='sign-in'||a==='sign-up'||a==='sign-out'){
    pop='';sub='';modal='';render();onAction(a);return;
  }
@@ -276,5 +318,5 @@ listen(document,'input',e=>{
 listen(document,'keydown',e=>{if(e.key==='Escape'){if(modal){modal='';renderModal()}else if(pop){pop='';sub='';render()}else if(chat){toggleChat(false)}}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();handle('focus-search')}});
 listen(window,'hashchange',()=>{mobileNavIntent=null;clearTimeout(mobileNavIntentTimer);if(mobileLayout()&&path()!=='/chat')chat=false;closeMobileMenu(false,true);syncCategory();pop='';sub='';modal='';window.scrollTo(0,0);render()});document.documentElement.dataset.cardDensity=String(stored('blockbet-density',3));syncCategory();render();
 
-return { render, openWallet(){pop='wallet';sub='';modal='';render()}, dispose(){controller.abort();closeMobileMenu(false,true);clearInterval(bannerTimer);clearTimeout(toast.timer);clearTimeout(mobileMenuTimer);clearTimeout(mobileNavIntentTimer);cancelAnimationFrame(viewportFrame);cancelAnimationFrame(accountAnchorFrame);accountAnchorObserver?.disconnect();closeDropdown();app.replaceChildren();layer.replaceChildren();toastNode.replaceChildren()} };
+return { render, openWallet(){pop='wallet';sub='';modal='';render()}, dispose(){controller.abort();stopRankModel();closeMobileMenu(false,true);clearInterval(bannerTimer);clearTimeout(toast.timer);clearTimeout(mobileMenuTimer);clearTimeout(mobileNavIntentTimer);cancelAnimationFrame(viewportFrame);cancelAnimationFrame(accountAnchorFrame);accountAnchorObserver?.disconnect();closeDropdown();app.replaceChildren();layer.replaceChildren();toastNode.replaceChildren()} };
 }

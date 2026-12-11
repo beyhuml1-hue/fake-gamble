@@ -9,8 +9,11 @@ export type ArcadeState = {
   displayName: string | null;
   liveBets: LiveBet[];
   feedError: boolean;
+  xp: number;
+  resetting: boolean;
+  walletNotice: string;
 };
-export type ArcadeAction = "sign-in" | "sign-up" | "sign-out";
+export type ArcadeAction = "sign-in" | "sign-up" | "sign-out" | "reset-wallet";
 
 export function mountArcade(
   app: HTMLElement,
