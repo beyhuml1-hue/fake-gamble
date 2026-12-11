@@ -10,7 +10,7 @@ export type ArcadeState = {
   liveBets: LiveBet[];
   feedError: boolean;
 };
-export type ArcadeAction = "sign-in" | "sign-up" | "sign-out" | "cashier";
+export type ArcadeAction = "sign-in" | "sign-up" | "sign-out";
 
 export function mountArcade(
   app: HTMLElement,
@@ -20,4 +20,4 @@ export function mountArcade(
   getState: () => ArcadeState,
   onAction: (action: ArcadeAction) => void,
   onSlots: (page: Element | null, chat: Element | null) => void,
-): { render: () => void; dispose: () => void };
+): { render: () => void; openWallet: () => void; dispose: () => void };
