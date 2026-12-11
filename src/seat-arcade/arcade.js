@@ -81,7 +81,7 @@ function shelves(list,all){if(!all)return catalogueGrid(query?'Search results':g
 let affiliateBack='/';
 function affiliate(){return '<section class="affiliate"><div class="aff-heading">'+btn('','aff-back','round aff-back','back')+'<h1>Affiliates</h1></div><div class="empty">There is no active affiliate program.</div></section>'}
 function redeem(){return '<section class="redeem"><h1 class="page-title">Redeem a code</h1><div class="empty">There are no active promo codes.</div></section>'}
-function wallet(){return '<div class="pop wallet" role="dialog" aria-label="Play USD wallet"><div class="balance-title">Play USD balance</div><div class="big-number">'+usd(getState().balance)+'</div><div class="wallet-row"><span class="coin">$</span><div><strong>Play USD</strong><small>Play money · No cash value</small></div></div>'+btn('Open wallet','cashier','pill primary','wallet')+'</div>'}
+function wallet(){return '<div class="pop wallet" role="dialog" aria-label="Play USD wallet"><div class="balance-title">Play USD balance</div><div class="big-number">'+usd(getState().balance)+'</div><div class="wallet-row"><span class="coin">$</span><div><strong>Play USD</strong><small>Play money · No cash value</small></div></div>'+btn('Close','close-wallet','pill')+'</div>'}
 function account(){const state=getState();return '<div class="pop menu" role="dialog" aria-label="Account menu">'+(state.isGuest?btn('Log in','sign-in','','person')+btn('Register','sign-up','','person'):'<p>'+esc(state.displayName||'BlockBet player')+'</p>'+btn('Account details','account-details','','person')+btn('Transactions','transactions','','receipt')+btn('Sign out','sign-out','logout','logout'))+'<hr>'+btn('Rewards','rewards','','gift')+btn('Play control','responsible','','shield')+'</div>'}
 function gameRoom(id){
  const game=games.find(g=>g[0]===id);
@@ -229,7 +229,7 @@ function renderModal(){
 }
 function toast(text,title='BlockBet'){const e=toastNode;e.innerHTML='<div class="toast" role="status"><strong>'+esc(title)+'</strong>'+esc(text)+'</div>';clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.innerHTML='',4000)}
 function handle(a){
- if(a==='sign-in'||a==='sign-up'||a==='sign-out'||a==='cashier'){
+ if(a==='sign-in'||a==='sign-up'||a==='sign-out'){
    pop='';sub='';modal='';render();onAction(a);return;
  }
  if(a==='mobile-menu'){if(chat){chat=false;syncChatPanel()}openMobileMenu();return}
@@ -251,6 +251,7 @@ function handle(a){
  if(a.startsWith('scroll:')){const [,id,dir]=a.split(':');const el=document.getElementById(id);el?.scrollBy({left:Number(dir)*el.clientWidth*.8,behavior:'smooth'});return}
  if(a.startsWith('tab:')){tab=a.slice(4);render();return}
  if(a==='mybets'||a==='transactions'){pop='';tab='mine';go('/history');return}
+ if(a==='close-wallet'){pop='';render();return}
  if(a==='wallet'||a==='account'){pop=pop===a?'':a;sub='';render();return}
  if(a==='affiliate'){affiliateBack=path();go('/affiliate');return}
  if(a==='aff-back'){go(affiliateBack);return}
@@ -275,5 +276,5 @@ listen(document,'input',e=>{
 listen(document,'keydown',e=>{if(e.key==='Escape'){if(modal){modal='';renderModal()}else if(pop){pop='';sub='';render()}else if(chat){toggleChat(false)}}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();handle('focus-search')}});
 listen(window,'hashchange',()=>{mobileNavIntent=null;clearTimeout(mobileNavIntentTimer);if(mobileLayout()&&path()!=='/chat')chat=false;closeMobileMenu(false,true);syncCategory();pop='';sub='';modal='';window.scrollTo(0,0);render()});document.documentElement.dataset.cardDensity=String(stored('blockbet-density',3));syncCategory();render();
 
-return { render, dispose(){controller.abort();closeMobileMenu(false,true);clearInterval(bannerTimer);clearTimeout(toast.timer);clearTimeout(mobileMenuTimer);clearTimeout(mobileNavIntentTimer);cancelAnimationFrame(viewportFrame);cancelAnimationFrame(accountAnchorFrame);accountAnchorObserver?.disconnect();closeDropdown();app.replaceChildren();layer.replaceChildren();toastNode.replaceChildren()} };
+return { render, openWallet(){pop='wallet';sub='';modal='';render()}, dispose(){controller.abort();closeMobileMenu(false,true);clearInterval(bannerTimer);clearTimeout(toast.timer);clearTimeout(mobileMenuTimer);clearTimeout(mobileNavIntentTimer);cancelAnimationFrame(viewportFrame);cancelAnimationFrame(accountAnchorFrame);accountAnchorObserver?.disconnect();closeDropdown();app.replaceChildren();layer.replaceChildren();toastNode.replaceChildren()} };
 }

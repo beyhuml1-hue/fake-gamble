@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "../components/AuthProvider";
-import { Cashier } from "../components/Cashier";
 import { HighlightPage } from "../components/Highlights";
 import { GAMES } from "../data/games";
 import { Community } from "../pages/Community";
@@ -20,7 +19,6 @@ const games = GAMES.map(game => [
 export function Arcade() {
   const auth = useAuth();
   const { balance, history, cashierNonce } = useWallet();
-  const [walletOpen, setWalletOpen] = useState(false);
   const [liveBets, setLiveBets] = useState<LiveBet[]>([]);
   const [feedError, setFeedError] = useState(false);
   const [slots, setSlots] = useState<{ page: Element | null; chat: Element | null }>({ page: null, chat: null });
@@ -50,7 +48,6 @@ export function Arcade() {
         if (action === "sign-in") auth.showSignIn();
         if (action === "sign-up") auth.showSignUp();
         if (action === "sign-out") void auth.logout();
-        if (action === "cashier") setWalletOpen(true);
       },
       (page, chat) => setSlots(previous =>
         previous.page === page && previous.chat === chat ? previous : { page, chat }),
@@ -63,7 +60,7 @@ export function Arcade() {
   }, []);
 
   useEffect(() => {
-    if (cashierNonce > 0) setWalletOpen(true);
+    if (cashierNonce > 0) runtime.current?.openWallet();
   }, [cashierNonce]);
 
   useEffect(() => {
@@ -110,6 +107,5 @@ export function Arcade() {
       <Route path="*" element={null} />
     </Routes>, slots.page)}
     {slots.chat && createPortal(<Community compact />, slots.chat)}
-    <Cashier open={walletOpen} onClose={() => setWalletOpen(false)} />
   </>;
 }
