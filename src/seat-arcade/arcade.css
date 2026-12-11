@@ -391,7 +391,7 @@ html.mobile-menu-open,html.mobile-menu-open body{overflow:hidden;overscroll-beha
 @media(prefers-reduced-motion:reduce){.banner-dot{transition:none}}
 
 /* Approved orange image assets, cropped to remove their external black margins. Existing text stays live and accessible. */
-.banner-carousel .banner[data-act="affiliate"]{background-image:url("/seat-arcade/banner-1.avif");}.banner-carousel .banner:nth-child(2){background-image:url("/seat-arcade/banner-2.avif");}.banner-carousel .banner[data-act="affiliate"],.banner-carousel .banner:nth-child(2){background-size:100% 100%;background-position:center;background-repeat:no-repeat;background-color:#ff820b}.banner-carousel .banner>div:first-child{max-width:59%;position:relative;z-index:2}.banner-carousel .banner h2,.banner-carousel .banner p{color:#24170f}.banner-carousel .banner .tag{color:#ffd5ac}
+.banner-carousel .banner[data-act="cat:arcade"]{background-image:url("/seat-arcade/banner-1.avif");}.banner-carousel .banner[data-act="cat:arcade"]{background-size:100% 100%;background-position:center;background-repeat:no-repeat;background-color:#ff820b}.banner-carousel .banner>div:first-child{max-width:59%;position:relative;z-index:2}.banner-carousel .banner h2,.banner-carousel .banner p{color:#24170f}.banner-carousel .banner .tag{color:#ffd5ac}
 
 /* Never display browser broken-image text over the cover fallback. */
 .lobby-game-card img{font-size:0;color:transparent}.lobby-game-card img[hidden]{display:none!important}
@@ -445,3 +445,5 @@ html.mobile-menu-open,html.mobile-menu-open body{overflow:hidden;overscroll-beha
 
 body:has(.blockbet-arcade) { overflow: auto; }
 .blockbet-arcade .room-title h1 { margin: 0; }
+
+.banner-carousel .banner-track:has(.banner:only-child) { grid-template-columns: 1fr; }

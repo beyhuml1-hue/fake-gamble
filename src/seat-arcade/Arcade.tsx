@@ -18,7 +18,10 @@ const games = GAMES.map(game => [
 
 export function Arcade() {
   const auth = useAuth();
-  const { balance, history, cashierNonce } = useWallet();
+  const { balance, history, cashierNonce, resetBalance } = useWallet();
+  const [xp, setXP] = useState(0);
+  const [resetting, setResetting] = useState(false);
+  const [walletNotice, setWalletNotice] = useState("");
   const [liveBets, setLiveBets] = useState<LiveBet[]>([]);
   const [feedError, setFeedError] = useState(false);
   const [slots, setSlots] = useState<{ page: Element | null; chat: Element | null }>({ page: null, chat: null });
@@ -27,14 +30,17 @@ export function Arcade() {
   const toast = useRef<HTMLDivElement>(null);
   const runtime = useRef<ReturnType<typeof mountArcade> | null>(null);
   const currentAuth = useRef(auth);
+  const currentReset = useRef(resetBalance);
+  const resetPending = useRef(false);
   const snapshot: ArcadeState = {
-    balance, history, liveBets, feedError,
+    balance, history, liveBets, feedError, xp, resetting, walletNotice,
     displayName: auth.displayName, canSignIn: auth.canSignIn, isGuest: auth.isGuest,
   };
   const current = useRef(snapshot);
 
   useLayoutEffect(() => {
     currentAuth.current = auth;
+    currentReset.current = resetBalance;
     current.current = snapshot;
     runtime.current?.render();
   });
@@ -48,6 +54,17 @@ export function Arcade() {
         if (action === "sign-in") auth.showSignIn();
         if (action === "sign-up") auth.showSignUp();
         if (action === "sign-out") void auth.logout();
+        if (action === "reset-wallet" && !resetPending.current) {
+          resetPending.current = true;
+          setResetting(true);
+          setWalletNotice("");
+          void currentReset.current().then(error => setWalletNotice(error ?? "Balance reset to 100,000 Play USD."))
+            .catch(() => setWalletNotice("Could not reset the wallet. Try again."))
+            .finally(() => {
+              resetPending.current = false;
+              setResetting(false);
+            });
+        }
       },
       (page, chat) => setSlots(previous =>
         previous.page === page && previous.chat === chat ? previous : { page, chat }),
@@ -62,6 +79,27 @@ export function Arcade() {
   useEffect(() => {
     if (cashierNonce > 0) runtime.current?.openWallet();
   }, [cashierNonce]);
+
+  useEffect(() => {
+    if (auth.isGuest) return;
+    const controller = new AbortController();
+    async function loadRank() {
+      try {
+        const response = await fetch("/api/auth/rank", { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json() as { xp?: number };
+        if (!controller.signal.aborted && typeof data.xp === "number" && Number.isFinite(data.xp)) {
+          setXP(Math.max(0, data.xp));
+        }
+      } catch { /* The next settled wager refreshes the rank. */ }
+    }
+    void loadRank();
+    window.addEventListener("blockbet:bet", loadRank);
+    return () => {
+      controller.abort();
+      window.removeEventListener("blockbet:bet", loadRank);
+    };
+  }, [auth.isGuest]);
 
   useEffect(() => {
     const controller = new AbortController();

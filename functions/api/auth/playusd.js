@@ -1,5 +1,6 @@
 import {configured,currentUser,json,readBody,sameOrigin,hitRateLimit} from "../../_shared/auth.js";
 import {preparePlayer} from "./community.js";
+import { seasonStartedAt, START_CENTS } from "../../_shared/season.js";
 
 // One canonical Play USD account per signed-in user. All currency is fictional;
 // game actions are reported by browser game engines, never audited real money.
@@ -15,7 +16,7 @@ export async function onRequestGet({request,env}){
  try{
   await preparePlayer(env,user,Math.floor(Date.now()/420000));
   const row=await readBalance(env,user);
-  return row?.initialized===1?json({balance:row.cents,generation:row.generation,ready:true,fictional:true}):
+  return row?.initialized===1?json({balance:row.cents,generation:row.generation,seasonStart:await seasonStartedAt(env),ready:true,fictional:true}):
     json({ready:false,fictional:true},200);
  }catch{return json({error:"Wallet temporarily offline."},503);}
 }
@@ -30,15 +31,22 @@ export async function onRequestPost({request,env}){
   if(input?.action==="initialize"){
    // One starter grant per account; browser input never controls its size.
    // Gifts and Rain already received are preserved.
-   const balance=100_000;
-   if(!Number.isSafeInteger(balance)||balance<0||balance>LIMIT)
-    return json({error:"Invalid Play USD balance."},400);
+   const balance=START_CENTS;
    await env.DB.batch([
     env.DB.prepare("INSERT OR IGNORE INTO playusd_wallets(user_id,cents,initialized,updated_ms) VALUES(?1,?2,1,?3)")
       .bind(user.id,balance,now),
     env.DB.prepare("UPDATE playusd_wallets SET cents=MIN(?3,cents+?2),initialized=1,updated_ms=?4 WHERE user_id=?1 AND initialized=0")
       .bind(user.id,balance,LIMIT,now),
    ]);
+   const wallet=await readBalance(env,user);
+   return json({ok:true,balance:wallet.cents,generation:wallet.generation,ready:true,fictional:true});
+  }
+  if(input?.action==="reset"){
+   const written=await env.DB.prepare(
+     "UPDATE playusd_wallets SET cents=?2,generation=generation+1,updated_ms=?3 "+
+     "WHERE user_id=?1 AND initialized=1 AND cents<10 AND generation=?4")
+     .bind(user.id,START_CENTS,now,input.generation??0).run();
+   if(!written.meta?.changes)return json({error:"Reset is available when your balance is below the minimum wager."},409);
    const wallet=await readBalance(env,user);
    return json({ok:true,balance:wallet.cents,generation:wallet.generation,ready:true,fictional:true});
   }

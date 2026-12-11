@@ -1,4 +1,4 @@
-export const START_CENTS = 100_000;
+export const START_CENTS = 10_000_000;
 export const MIN_BET = 10;
 export const MAX_BET = Number.MAX_SAFE_INTEGER; // No fixed gameplay cap; bounded only by safe integer arithmetic.
 export const MAX_BALANCE = Number.MAX_SAFE_INTEGER;

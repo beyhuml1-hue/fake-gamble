@@ -1,4 +1,5 @@
 import { configured, currentUser, publicDisplayName, hitRateLimit, json, readBody, sameOrigin } from "../../_shared/auth.js";
+import { seasonStartedAt } from "../../_shared/season.js";
 
 const ROUND_MS = 7 * 60_000;
 const RAIN_CENTS = 10_000;
@@ -24,6 +25,7 @@ export async function onRequestGet({ request, env }) {
   const now = Date.now();
   const round = Math.floor(now / ROUND_MS);
   await preparePlayer(env, user, round);
+  const seasonStart = await seasonStartedAt(env);
   const queriedPlayer=new URL(request.url).searchParams.get("player");
   if(queriedPlayer!==null){
     if(!UUID.test(queriedPlayer))return json({error:"Invalid player."},400);
@@ -37,8 +39,8 @@ export async function onRequestGet({ request, env }) {
       "COALESCE(SUM(payout-wager),0) AS netCents,"+
       "COALESCE(SUM(CASE WHEN payout>wager THEN 1 ELSE 0 END),0) AS wins,"+
       "COALESCE(SUM(CASE WHEN wager>payout THEN 1 ELSE 0 END),0) AS losses "+
-      "FROM auth_live_bets WHERE user_id=?1"
-    ).bind(target.user_id).first();
+      "FROM auth_live_bets WHERE user_id=?1 AND at_ms>=?2"
+    ).bind(target.user_id,seasonStart).first();
     return json({player:{id:target.id,label:publicDisplayName(target.email)},stats,source:"Reported community bets; records may be incomplete and are not server-audited."});
   }
   const [profile, rain, chat, players] = await env.DB.batch([
@@ -51,7 +53,7 @@ export async function onRequestGet({ request, env }) {
       "JOIN community_profiles p ON p.user_id = m.user_id JOIN auth_users u ON u.id = m.user_id " +
       "WHERE m.at_ms > ?1 AND NOT EXISTS (SELECT 1 FROM auth_account_controls c WHERE c.user_id = m.user_id AND c.banned = 1) " +
       "ORDER BY m.at_ms DESC, m.id DESC LIMIT 40"
-    ).bind(now - 24 * 60 * 60_000),
+    ).bind(Math.max(now - 24 * 60 * 60_000, seasonStart - 1)),
     env.DB.prepare("SELECT p.public_id AS id,u.email FROM community_profiles p JOIN auth_users u ON u.id=p.user_id ORDER BY label LIMIT 80"),
   ]);
   return json({

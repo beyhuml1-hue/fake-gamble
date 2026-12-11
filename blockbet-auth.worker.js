@@ -26,6 +26,8 @@ import { onRequestGet as demoCardStatus, onRequestPost as chargeDemoCard } from 
 import { onRequestGet as donutWallet, onRequestPost as donutCashier } from "./functions/api/auth/donut-cashier.js";
 import { onRequestPost as donutBridge } from "./functions/api/auth/donut-cashier-bridge.js";
 import { onRequestPost as donutCoinflip } from "./functions/api/auth/donut-coinflip.js";
+import { onRequestGet as rank } from "./functions/api/auth/rank.js";
+import { onRequest as seasonMiddleware } from "./functions/api/auth/_middleware.js";
 
 const routes = {
   "GET /api/auth/donut-cashier": donutWallet,
@@ -36,6 +38,7 @@ const routes = {
   "GET /api/auth/matches": listMatches,
   "POST /api/auth/matches": matchAction,
   "GET /api/auth/playusd": playUsdBalance,
+  "GET /api/auth/rank": rank,
   "POST /api/auth/playusd": postPlayUsd,
   "GET /api/auth/leaderboard": weeklyLeaderboard,
   "GET /api/auth/demo-card": demoCardStatus,
@@ -71,7 +74,8 @@ export default {
       });
     }
     try {
-      return await handler({ request, env, ctx });
+      const next = () => handler({ request, env, ctx });
+      return await (ctx ? seasonMiddleware({ request, env, next }) : next());
     } catch {
       return new Response(JSON.stringify({ error: "Authentication temporarily unavailable." }), {
         status: 503,

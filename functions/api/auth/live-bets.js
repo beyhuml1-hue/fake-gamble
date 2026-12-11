@@ -1,4 +1,5 @@
 import { json, currentUser, dbReady, sameOrigin, readBody, publicDisplayName, hitRateLimit } from "../../_shared/auth.js";
+import { seasonStartedAt } from "../../_shared/season.js";
 
 const GAMES = new Set([
   "Dice","Mines","Plinko","Crash","Limbo","Keno","Wheel","Hi-Lo",
@@ -14,7 +15,7 @@ export async function onRequestGet({ env }) {
     const rows=await env.DB.prepare(
       "SELECT b.id, u.email, b.game, b.wager, b.payout, b.at_ms AS at FROM auth_live_bets b JOIN auth_users u ON u.id=b.user_id " +
       "WHERE at_ms > ?1 ORDER BY b.at_ms DESC, b.id DESC LIMIT 30"
-    ).bind(Date.now()-24*3600*1000).all();
+    ).bind(Math.max(Date.now()-24*3600*1000,(await seasonStartedAt(env))-1)).all();
     return json({ bets:(rows.results || []).map(({email,...row})=>({...row,label:publicDisplayName(email)})), live:true, notice:"Real player-submitted bets. Credits are fictional and outcomes are not server-audited." },200,HEADERS);
   } catch {
     return json({error:"Live bets feed is temporarily offline."},503);
