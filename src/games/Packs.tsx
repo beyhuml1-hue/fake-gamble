@@ -62,9 +62,9 @@ export function Packs(){
  const open=()=>{
    if(active.current)return;
    const bet=betCents(amount,balance);
-   if(bet===null){setError("Enter a bet of at least $0.10 within your Play USD balance.");return;}
+   if(bet===null){setError("Enter a bet of at least $0.10 within your USD balance.");return;}
    active.current=true;
-   if(!debit(bet)){active.current=false;setError("Insufficient Play USD.");return;}
+   if(!debit(bet)){active.current=false;setError("Insufficient USD.");return;}
    const prize=pickPackPrize(level);
    const pay=payout(bet,prize.mult);
    unsettled.current={stake:bet,pay};
@@ -156,7 +156,7 @@ export function Packs(){
          <span className={"packs-color "+prize.color}/>
          <b>{multLabel(prize.mult)}</b><small>{(prize.weight/100).toFixed(2)}%</small>
        </div>)}</div>
-       <p>All multipliers include your original bet. Odds are fixed for each difficulty. The reel animation illustrates the weighted result; it does not change it. Play USD is fictional.</p>
+       <p>All multipliers include your original bet. Odds are fixed for each difficulty. The reel animation illustrates the weighted result; it does not change it.</p>
      </section>
    </div>
  </GameLayout>;

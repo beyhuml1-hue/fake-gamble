@@ -166,7 +166,7 @@ function WagerBoard({game}:{game:"chess"|"uno"}){
     if(activeStake.current||playing)return;
     const stake=betCents(amount,wallet.balance);
     if(stake===null||!wallet.debit(stake)){
-      setError("Enter an amount of at least $0.10 within your Play USD balance.");
+      setError("Enter an amount of at least $0.10 within your USD balance.");
       return;
     }
     activeStake.current=stake;
@@ -185,7 +185,7 @@ function WagerBoard({game}:{game:"chess"|"uno"}){
       result==="draw"?"Draw · "+formatUSD(paid)+" returned.":"You lost "+formatUSD(stake)+".");
   }
   const cents=Math.round(amount*100);
-  return <GameLayout title={name} note="VS Computer · Play USD" panel={
+  return <GameLayout title={name} note="VS Computer · USD" panel={
     <BetPanel amount={amount} onAmount={setAmount}
       profitCents={Math.max(0,payout(cents,1.96)-cents)}
       label={round?"Bet again":"Start game"} onAction={start}
@@ -196,7 +196,7 @@ function WagerBoard({game}:{game:"chess"|"uno"}){
   }>
     <div className="arcade-board-stage">
       {round?<><Board key={round.id} onFinish={finish} locked={!playing}/><p role="status" className="arcade-round-status">{message}</p></>:
-        <p className="arcade-round-status">Choose a Play USD stake and select Start game.</p>}
+        <p className="arcade-round-status">Choose a USD stake and select Start game.</p>}
     </div>
   </GameLayout>;
 }

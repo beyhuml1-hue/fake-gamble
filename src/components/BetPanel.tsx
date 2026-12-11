@@ -86,7 +86,7 @@ export function BetPanel({
             inputMode="decimal"
             value={text}
             disabled={locked}
-            aria-label="Bet amount in Play USD"
+            aria-label="Bet amount in USD"
             onFocus={() => setFocused(true)}
             onBlur={() => {
               setFocused(false);

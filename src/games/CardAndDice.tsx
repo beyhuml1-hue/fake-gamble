@@ -24,7 +24,7 @@ export function Blitz() {
   function play(){
     const stake=betCents(amount,balance);
     if(stake===null||!debit(stake)){
-      setError("Choose a stake within your Play USD balance.");
+      setError("Choose a stake within your USD balance.");
       return;
     }
     setError("");
@@ -88,7 +88,7 @@ export function Snakes(){
     if(stake){settle(stake,mult);return;}
     const wager=betCents(amount,wallet.balance);
     if(wager===null||!wallet.debit(wager)){
-      setError("Choose a stake within your Play USD balance.");
+      setError("Choose a stake within your USD balance.");
       return;
     }
     setStake(wager);

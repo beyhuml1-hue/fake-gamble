@@ -189,12 +189,12 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
       setError("Enter an amount from $0.01 to $1,000,000.");
       return;
     }
-    if(!walletReady){setError("Your main Play USD wallet is still syncing.");return;}
+    if(!walletReady){setError("Your main USD wallet is still syncing.");return;}
     setBusy(true);
     const available=await prepareTransfer();
     setBusy(false);
-    if(available===null){setError("Couldn't verify your current Play USD balance. Try again.");return;}
-    if(cents>available){setError("Your normal Play USD wallet doesn't have enough to send.");return;}
+    if(available===null){setError("Couldn't verify your current USD balance. Try again.");return;}
+    if(cents>available){setError("Your normal USD wallet doesn't have enough to send.");return;}
     const prior = lastTransfer.current;
     const id = prior?.recipient === selected.id && prior.cents === cents ? prior.id : crypto.randomUUID();
     lastTransfer.current = { id, recipient: selected.id, cents };
@@ -209,7 +209,7 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
 
   if (isGuest) return <section className={compact ? "community-page community-compact" : "community-page"}>
     {!compact && <h1>Live Chat</h1>}
-    <p>Log in to chat, send Play USD, and join Rain.</p>
+    <p>Log in to chat, send USD, and join Rain.</p>
     {canSignIn && <button type="button" className="bet-btn" onClick={showSignIn}>Log in</button>}
   </section>;
 
@@ -231,7 +231,7 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
           onClick={() => void action({ action: "join", round: board.rain.round })}>
           {board.rain.joined ? "Joined" : seconds ? "Join Rain" : "Round closed"}
         </button>
-        <p className="rain-details">Join to split the Play USD pot every {(board.rain.intervalMs ?? 420_000) / 60_000} minutes.</p>
+        <p className="rain-details">Join to split the USD pot every {(board.rain.intervalMs ?? 420_000) / 60_000} minutes.</p>
       </section>
 
       {offline && <p role="status">Chat disconnected. Trying again…</p>}
@@ -267,7 +267,7 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
           {selected.id === board.profile.id ? <p>This is your profile.</p> : (
             <form className="community-form" onSubmit={event => { event.preventDefault(); transfer(); }}>
               <label htmlFor="chat-transfer">Send money</label>
-              <input id="chat-transfer" aria-label="Amount in Play USD" placeholder="Amount in Play USD" inputMode="decimal" value={amount} maxLength={18} required
+              <input id="chat-transfer" aria-label="Amount in USD" placeholder="Amount in USD" inputMode="decimal" value={amount} maxLength={18} required
                 onChange={event => setAmount(event.target.value)} disabled={busy || offline} />
               <button className="bet-btn" type="submit" disabled={busy || offline || !walletReady}>Send</button>
             </form>

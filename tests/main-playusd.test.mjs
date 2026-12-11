@@ -116,12 +116,10 @@ test("The normal Play USD wallet covers game wins, Rain, transfers, and cross-ac
   assert.equal((await (await get("alice",chat)).json()).messages.length,0);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM community_messages").get().n,1);
   assert.equal(db.prepare("SELECT cents FROM economy_reset_balances WHERE reset_id='2026-12-play-usd-100k' AND user_id='alice'").get().cents,5602);
-  const initial=(await (await get("alice",wallet)).json()).generation;
+  const current=(await (await get("alice",wallet)).json()).generation;
   db.exec("UPDATE playusd_wallets SET cents=15000000 WHERE user_id='alice'");
-  const manual=await post("alice",wallet,{action:"reset",generation:initial});
-  assert.equal(manual.status,200);
-  const {balance:manualBalance,generation:current}=await manual.json();
-  assert.equal(manualBalance,10_000_000);
+  assert.equal((await post("alice",wallet,{action:"reset",generation:current})).status,409);
+  assert.equal((await (await get("alice",wallet)).json()).balance,15_000_000);
   db.prepare("UPDATE playusd_wallets SET cents=5,updated_ms=? WHERE user_id='alice'").run(Date.now());
   assert.equal((await post("alice",wallet,{action:"reset",generation:current})).status,409);
   db.prepare("UPDATE playusd_wallets SET updated_ms=? WHERE user_id='alice'").run(Date.now()-2000);
