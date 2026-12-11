@@ -5,12 +5,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../components/AuthProvider";
 import { formatUSD } from "../lib/money";
 import { useWallet } from "../state/wallet";
+import { currentTier, tiers } from "../seat-arcade/tiers";
+import { mountRankModel, stopRankModel } from "../seat-arcade/rank-models";
 
 type Player = { id: string; label: string };
 type Message = { id: string; playerId: string; label: string; body: string; kind?: "chat" | "bigwin"; at: number };
 type Board = {
   profile: Player;
-  rain: { cents:number; round: number; count: number; joined: 0 | 1; now: number; endsAt: number };
+  rain: { cents:number; round: number; count: number; joined: 0 | 1; now: number; intervalMs?: number; endsAt: number };
   messages: Message[];
   players: Player[];
 };
@@ -32,8 +34,9 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
   const [playerStats,setPlayerStats]=useState<PublicStats|null>(null);
   const [statsLoading,setStatsLoading]=useState(false);
   const [amount, setAmount] = useState("");
-  const [rainAmount,setRainAmount]=useState("");
-  const rainReceipt=useRef<{id:string;round:number;cents:number}|null>(null);
+  const [profileXP, setProfileXP] = useState<number | null>(null);
+  const rankHost = useRef<HTMLDivElement>(null);
+  const rank = profileXP === null ? null : tiers[currentTier(profileXP)]!;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -113,10 +116,10 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
   useEffect(()=>{
     if(!selected){setPlayerStats(null);setStatsLoading(false);return;}
     let disposed=false;
-    setPlayerStats(null);setStatsLoading(true);
+    setPlayerStats(null);setProfileXP(null);setStatsLoading(true);
     void fetch(URL+"?player="+encodeURIComponent(selected.id),{cache:"no-store"})
       .then(async response=>response.ok?response.json():null)
-      .then(data=>{if(!disposed)setPlayerStats(data?.stats||null);})
+      .then(data=>{if(!disposed){setPlayerStats(data?.stats||null);setProfileXP(typeof data?.xp === "number" && Number.isFinite(data.xp) ? Math.max(0, data.xp) : null);}})
       .catch(()=>{})
       .finally(()=>{if(!disposed)setStatsLoading(false);});
     return()=>{disposed=true;};
@@ -125,11 +128,34 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
   useEffect(()=>{
     if(!selected)return;
     const prior=document.activeElement as HTMLElement|null;
-    const close=(event:KeyboardEvent)=>{if(event.key==="Escape")setSelected(null);};
-    document.addEventListener("keydown",close);
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopImmediatePropagation();
+        setSelected(null);
+      }
+      if (event.key !== "Tab") return;
+      const controls = Array.from(document.querySelectorAll<HTMLElement>(
+        ".chat-profile-overlay button:not(:disabled), .chat-profile-overlay input:not(:disabled)",
+      ));
+      const first = controls[0], last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    document.addEventListener("keydown",close,true);
     const timer=window.setTimeout(()=>document.querySelector<HTMLButtonElement>(".chat-profile-overlay button")?.focus(),0);
-    return()=>{window.clearTimeout(timer);document.removeEventListener("keydown",close);prior?.focus();};
+    return()=>{window.clearTimeout(timer);document.removeEventListener("keydown",close,true);prior?.focus();};
   },[selected?.id]);
+  useEffect(() => {
+    if (!selected || statsLoading || !rank || !rankHost.current) return;
+    mountRankModel(rankHost.current, rank.kind === "platinum", rank.kind);
+    return stopRankModel;
+  }, [selected, statsLoading, rank]);
+
   function mention(body:string){
     const parts=body.split(/(@Player [0-9A-F]{6}|@[a-z]+)/gi);
     return parts.map((fragment,index)=>{
@@ -205,19 +231,7 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
           onClick={() => void action({ action: "join", round: board.rain.round })}>
           {board.rain.joined ? "Joined" : seconds ? "Join Rain" : "Round closed"}
         </button>
-        <p className="rain-details">Every 7 minutes, joined players split the Rain pot. Add your own play money to grow it. Rewards go into your normal Play USD wallet automatically.</p>
-        <form className="rain-contribute" onSubmit={async event=>{
-          event.preventDefault();if(busy)return;
-          const cents=Math.round(Number(rainAmount)*100);
-          if(!/^\d+(\.\d{1,2})?$/.test(rainAmount)||!Number.isSafeInteger(cents)||cents<1||cents>100_000_000){setError("Enter a valid amount of at least $0.01.");return;}
-          setBusy(true);const available=await prepareTransfer();setBusy(false);
-          if(available===null){setError("Wallet sync unavailable. Check your connection and try again.");return;}
-          if(cents>available){setError("Not enough Play USD. Available: "+formatUSD(available)+".");return;}
-          const prior=rainReceipt.current;
-          const id=prior?.round===board.rain.round&&prior.cents===cents?prior.id:crypto.randomUUID();
-          rainReceipt.current={id,round:board.rain.round,cents};
-          void action({action:"contribute",id,round:board.rain.round,cents},()=>{rainReceipt.current=null;setRainAmount("");syncSocialWallet();setNotice("Added "+formatUSD(cents)+" to Rain. You are entered in this round.");});
-        }}><input aria-label="Amount to add to Rain" placeholder="Amount" inputMode="decimal" value={rainAmount} onChange={e=>setRainAmount(e.target.value)} disabled={busy}/><button type="submit" className="ghost-btn" disabled={busy||offline||!walletReady||!rainAmount}>Add to Rain</button></form>
+        <p className="rain-details">Join to split the Play USD pot every {(board.rain.intervalMs ?? 420_000) / 60_000} minutes.</p>
       </section>
 
       {offline && <p role="status">Chat disconnected. Trying again…</p>}
@@ -225,11 +239,18 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
       {notice && <p className="pos" role="status">{notice}</p>}
 
       {selected && createPortal(
-        <div className="chat-profile-overlay" onClick={()=>setSelected(null)}><section className="chat-profile" role="dialog" aria-modal="true" aria-label={selected.label} onClick={e=>e.stopPropagation()}>
+        <div className="chat-profile-overlay" onClick={()=>setSelected(null)}><section className="chat-profile seat-player-profile" role="dialog" aria-modal="true" aria-label={selected.label} onClick={e=>e.stopPropagation()}>
           <header>
             <h2>{selected.label}</h2>
             <button type="button" className="ghost-btn" disabled={busy} onClick={() => setSelected(null)}>Close profile</button>
           </header>
+          {!statsLoading && rank && profileXP !== null && <div className="profile-rank">
+            <div className="rank-model" ref={rankHost} role="img" aria-label={rank.title + " 3D rank"}>
+              <canvas aria-hidden="true" />
+            </div>
+            <strong>{rank.title}</strong>
+            <small>{profileXP.toLocaleString()} XP</small>
+          </div>}
           <div className="chat-profile-stats">
             {statsLoading?<p>Loading player stats…</p>:playerStats?(
               <>
@@ -245,14 +266,14 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
           <p className="chat-stats-note">Based on reported community bets; records may be incomplete.</p>
           {selected.id === board.profile.id ? <p>This is your profile.</p> : (
             <form className="community-form" onSubmit={event => { event.preventDefault(); transfer(); }}>
-              <label htmlFor="chat-transfer">Amount in Play USD</label>
-              <input id="chat-transfer" inputMode="decimal" value={amount} maxLength={18} required
+              <label htmlFor="chat-transfer">Send money</label>
+              <input id="chat-transfer" aria-label="Amount in Play USD" placeholder="Amount in Play USD" inputMode="decimal" value={amount} maxLength={18} required
                 onChange={event => setAmount(event.target.value)} disabled={busy || offline} />
-              <button className="bet-btn" type="submit" disabled={busy || offline || !walletReady}>Send Play USD</button>
+              <button className="bet-btn" type="submit" disabled={busy || offline || !walletReady}>Send</button>
             </form>
           )}
           {error&&<p role="alert" className="form-error">{error}</p>}
-          <p className="chat-stats-note">Send from your normal Play USD balance, including your game winnings and Rain rewards. No separate chat currency.</p>
+          {notice && <p role="status">{notice}</p>}
         </section></div>, document.body
       )}
 

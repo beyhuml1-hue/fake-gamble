@@ -1,8 +1,6 @@
 import { configured, currentUser, publicDisplayName, hitRateLimit, json, readBody, sameOrigin } from "../../_shared/auth.js";
-import { seasonStartedAt } from "../../_shared/season.js";
+import { seasonStartedAt, RAIN_CENTS, RAIN_ROUND_MS } from "../../_shared/season.js";
 
-const ROUND_MS = 7 * 60_000;
-const RAIN_CENTS = 10_000;
 const named = ({ email, ...row }) => ({ ...row, label:publicDisplayName(email) });
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
@@ -13,7 +11,7 @@ export async function preparePlayer(env, user, round) {
       "INSERT OR IGNORE INTO community_profiles (user_id,public_id,label) VALUES (?1,?2,?3)"
     ).bind(user.id, crypto.randomUUID(), label),
     env.DB.prepare("INSERT OR IGNORE INTO rain_pots(round,cents) VALUES(?1,?2)").bind(round, RAIN_CENTS),
-    env.DB.prepare("UPDATE community_rain SET paid = 1 WHERE user_id = ?1 AND paid = 0 AND round < MIN(?2, CAST(unixepoch() / 420 AS INTEGER))")
+    env.DB.prepare("UPDATE community_rain SET paid = 1 WHERE user_id = ?1 AND paid = 0 AND round < MIN(?2, CAST(unixepoch() / 180 AS INTEGER))")
       .bind(user.id, round),
   ]);
 }
@@ -23,7 +21,7 @@ export async function onRequestGet({ request, env }) {
   const user = await currentUser(request, env);
   if (!user) return json({ error: "Log in to open chat." }, 401);
   const now = Date.now();
-  const round = Math.floor(now / ROUND_MS);
+  const round = Math.floor(now / RAIN_ROUND_MS);
   await preparePlayer(env, user, round);
   const seasonStart = await seasonStartedAt(env);
   const queriedPlayer=new URL(request.url).searchParams.get("player");
@@ -41,7 +39,9 @@ export async function onRequestGet({ request, env }) {
       "COALESCE(SUM(CASE WHEN wager>payout THEN 1 ELSE 0 END),0) AS losses "+
       "FROM auth_live_bets WHERE user_id=?1 AND at_ms>=?2"
     ).bind(target.user_id,seasonStart).first();
-    return json({player:{id:target.id,label:publicDisplayName(target.email)},stats,source:"Reported community bets; records may be incomplete and are not server-audited."});
+    const rank=await env.DB.prepare("SELECT TOTAL(stake) AS wagered FROM economy_wagers WHERE user_id=?1 AND at_ms>=?2")
+      .bind(target.user_id,seasonStart).first();
+    return json({player:{id:target.id,label:publicDisplayName(target.email)},stats,xp:Math.floor(rank.wagered/100),source:"Reported community bets; records may be incomplete and are not server-audited."});
   }
   const [profile, rain, chat, players] = await env.DB.batch([
     env.DB.prepare("SELECT public_id AS id, label FROM community_profiles WHERE user_id = ?1").bind(user.id),
@@ -58,7 +58,7 @@ export async function onRequestGet({ request, env }) {
   ]);
   return json({
     profile: { id:profile.results[0].id, label:publicDisplayName(user.email) },
-    rain: { ...rain.results[0], cents:(await env.DB.prepare("SELECT cents FROM rain_pots WHERE round=?1").bind(round).first())?.cents??RAIN_CENTS, round, now, endsAt: (round + 1) * ROUND_MS },
+    rain: { ...rain.results[0], cents:(await env.DB.prepare("SELECT cents FROM rain_pots WHERE round=?1").bind(round).first())?.cents??RAIN_CENTS, round, now, intervalMs: RAIN_ROUND_MS, endsAt: (round + 1) * RAIN_ROUND_MS },
     messages: chat.results.reverse().map(named),
     players: (players.results || []).map(named),
   });
@@ -72,7 +72,7 @@ export async function onRequestPost({ request, env }) {
   const input = await readBody(request);
   const action = input?.action;
   const now = Date.now();
-  const round = Math.floor(now / ROUND_MS);
+  const round = Math.floor(now / RAIN_ROUND_MS);
   if (!["message", "join", "transfer", "contribute"].includes(action)) return json({ error: "Unknown action." }, 400);
   if (!await hitRateLimit(env, "community:" + user.id, 60_000, 24, now)) {
     return json({ error: "Wait a moment and try again." }, 429);
@@ -95,7 +95,7 @@ export async function onRequestPost({ request, env }) {
     // Check database time too, so a queued request cannot add entries after settlement starts.
     await env.DB.prepare(
       "INSERT OR IGNORE INTO community_rain (round,user_id) SELECT ?1,?2 " +
-      "WHERE CAST(unixepoch() / 420 AS INTEGER) = ?1 " +
+      "WHERE CAST(unixepoch() / 180 AS INTEGER) = ?1 " +
       "AND (SELECT COUNT(*) FROM community_rain WHERE round = ?1) < ?3"
     ).bind(round, user.id, 100_000).run();
     const entry = await env.DB.prepare("SELECT 1 FROM community_rain WHERE round = ?1 AND user_id = ?2").bind(round, user.id).first();
@@ -107,7 +107,7 @@ export async function onRequestPost({ request, env }) {
     if(typeof id!=="string"||!UUID.test(id)||!Number.isSafeInteger(cents)||cents<1||cents>100_000_000)return json({error:"Enter a valid Rain amount."},400);
     if(input.round!==round)return json({error:"That round closed. Try the new Rain."},409);
     const [written,existing]=await env.DB.batch([
-      env.DB.prepare("INSERT OR IGNORE INTO rain_contributions(id,user_id,round,cents,at_ms) SELECT ?1,?2,?3,?4,?5 FROM playusd_wallets w WHERE w.user_id=?2 AND w.initialized=1 AND w.cents>=?4 AND CAST(unixepoch()/420 AS INTEGER)=?3 AND ?4<=10000000000-COALESCE((SELECT cents FROM rain_pots WHERE round=?3),10000) AND NOT EXISTS(SELECT 1 FROM community_rain WHERE round=?3 AND paid=1)").bind(id,user.id,round,cents,now),
+      env.DB.prepare("INSERT OR IGNORE INTO rain_contributions(id,user_id,round,cents,at_ms) SELECT ?1,?2,?3,?4,?5 FROM playusd_wallets w WHERE w.user_id=?2 AND w.initialized=1 AND w.cents>=?4 AND CAST(unixepoch()/180 AS INTEGER)=?3 AND ?4<=10000000000-COALESCE((SELECT cents FROM rain_pots WHERE round=?3),10000000) AND NOT EXISTS(SELECT 1 FROM community_rain WHERE round=?3 AND paid=1)").bind(id,user.id,round,cents,now),
       env.DB.prepare("SELECT 1 FROM rain_contributions WHERE id=?1 AND user_id=?2 AND cents=?3 AND round=?4").bind(id,user.id,cents,round)
     ]);
     return written.meta.changes||existing.results.length?json({ok:true}):json({error:"Insufficient balance or Rain has closed."},409);

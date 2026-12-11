@@ -1,6 +1,6 @@
 import {configured,currentUser,json,readBody,sameOrigin,hitRateLimit} from "../../_shared/auth.js";
 import {preparePlayer} from "./community.js";
-import { seasonStartedAt, START_CENTS } from "../../_shared/season.js";
+import { seasonStartedAt, START_CENTS, RAIN_ROUND_MS } from "../../_shared/season.js";
 
 // One canonical Play USD account per signed-in user. All currency is fictional;
 // game actions are reported by browser game engines, never audited real money.
@@ -14,7 +14,7 @@ export async function onRequestGet({request,env}){
  const user=await currentUser(request,env);
  if(!user)return json({error:"Log in to sync your Play USD wallet."},401);
  try{
-  await preparePlayer(env,user,Math.floor(Date.now()/420000));
+  await preparePlayer(env,user,Math.floor(Date.now()/RAIN_ROUND_MS));
   const row=await readBalance(env,user);
   return row?.initialized===1?json({balance:row.cents,generation:row.generation,seasonStart:await seasonStartedAt(env),ready:true,fictional:true}):
     json({ready:false,fictional:true},200);
@@ -44,9 +44,9 @@ export async function onRequestPost({request,env}){
   if(input?.action==="reset"){
    const written=await env.DB.prepare(
      "UPDATE playusd_wallets SET cents=?2,generation=generation+1,updated_ms=?3 "+
-     "WHERE user_id=?1 AND initialized=1 AND cents<10 AND generation=?4")
+     "WHERE user_id=?1 AND initialized=1 AND generation=?4 AND (cents>=10 OR updated_ms<=?3-2000)")
      .bind(user.id,START_CENTS,now,input.generation??0).run();
-   if(!written.meta?.changes)return json({error:"Reset is available when your balance is below the minimum wager."},409);
+   if(!written.meta?.changes)return json({error:"Wait two seconds after running out, or refresh if your wallet changed."},409);
    const wallet=await readBalance(env,user);
    return json({ok:true,balance:wallet.cents,generation:wallet.generation,ready:true,fictional:true});
   }
