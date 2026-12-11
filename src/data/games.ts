@@ -172,7 +172,7 @@ const gameCatalog = [
 
 export type GameId = (typeof gameCatalog)[number]["id"];
 
-export const classic = import.meta.env.MODE === "classic" || /^\/classic(?:\/|$)/.test(window.location.pathname);
+export const classic = false;
 
 const withCoverArt = new Set(["mines","dragon","dice","plinko","roulette","coinflip","slide","limbo","blackjack","crash","baccarat","hilo","keno","rps","packs","pump","diamonds","upgrader"]);
 export const GAMES = gameCatalog.filter(game => withCoverArt.has(game.id));
