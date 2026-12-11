@@ -1,3 +1,4 @@
+import { RAIN_ROUND_MS } from "../../_shared/season.js";
 import { configured, currentUser, publicDisplayName, json, readBody, sameOrigin } from "../../_shared/auth.js";
 import { preparePlayer } from "./community.js";
 
@@ -12,7 +13,7 @@ export async function onRequestGet({request,env}){
  if(!/^\d{1,13}$/.test(raw))return json({error:"Invalid wallet cursor."},400);
  const after=Number(raw);
  try{
-  await preparePlayer(env,user,Math.floor(Date.now()/420000));
+  await preparePlayer(env,user,Math.floor(Date.now()/RAIN_ROUND_MS));
   if(new URL(request.url).searchParams.get("notices")==="1"){
     const notices=await env.DB.prepare("SELECT n.id,u.email,n.cents,n.at_ms AS at FROM community_notifications n JOIN auth_users u ON u.id=n.sender_id WHERE n.recipient_id=?1 AND n.seen_ms IS NULL ORDER BY n.at_ms DESC LIMIT 5").bind(user.id).all();
     return json({notifications:(notices.results||[]).map(({email,...row})=>({...row,sender:publicDisplayName(email)}))});

@@ -356,13 +356,15 @@ export function WalletProvider({ email, children, adjustment }: {
     },
     openCashier: () => setCashierNonce((n) => n + 1),
     resetBalance: async () => {
-      if (balanceRef.current >= MIN_BET) return "Use your remaining Play USD before resetting.";
+      const ranOut = balanceRef.current < MIN_BET;
       if (email === "phone") {
+        if (ranOut) await new Promise(resolve => window.setTimeout(resolve, 2000));
         balanceRef.current = START_CENTS;
         setSaved(prev => ({ ...prev, balance: START_CENTS }));
         return null;
       }
       if (!walletReadyRef.current || !await flushGameOps()) return "Your wallet is still syncing. Try again in a moment.";
+      if (ranOut) await new Promise(resolve => window.setTimeout(resolve, 2000));
       try {
         const response = await fetch("/api/auth/playusd", {
           method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },

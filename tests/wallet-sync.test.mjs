@@ -65,6 +65,7 @@ test("Rain and transfers issue idempotent normal-wallet events, notify recipient
   const profileResponse=await get("bob",chat+"?player="+initial[0].profile.id);
   assert.equal(profileResponse.status,200);
   const profile=await profileResponse.json();
+  assert.equal(profile.xp,0);
   assert.deepEqual({bets:profile.stats.bets,wagered:profile.stats.wageredCents,won:profile.stats.wonCents,lost:profile.stats.lostCents,net:profile.stats.netCents},
    {bets:2,wagered:200,won:200,lost:100,net:100});
   assert.doesNotMatch(JSON.stringify(profile),/@example\.com/);
@@ -72,12 +73,13 @@ test("Rain and transfers issue idempotent normal-wallet events, notify recipient
   for(const name of accounts)assert.equal((await post(name,chat,{action:"join",round})).status,200);
   assert.equal((await post("alice",chat,{action:"join",round})).status,200);
   db.prepare("UPDATE community_rain SET round=?").run(round-1);
+  db.prepare("UPDATE rain_pots SET round=? WHERE round=?").run(round-1,round);
   const payout=await Promise.all(accounts.map(async name=>(await (await get(name,wallet+"?after=0")).json())));
-  assert.deepEqual(payout.map(x=>x.events.reduce((sum,e)=>sum+e.delta,0)),[3334,3333,3333]);
+  assert.deepEqual(payout.map(x=>x.events.reduce((sum,e)=>sum+e.delta,0)),[3333334,3333333,3333333]);
   assert.deepEqual(payout.map(x=>x.events[0].kind),["rain","rain","rain"]);
-  assert.equal(payout.flatMap(x=>x.events).reduce((s,e)=>s+e.delta,0),10000);
+  assert.equal(payout.flatMap(x=>x.events).reduce((s,e)=>s+e.delta,0),10000000);
   const balanceBefore=db.prepare("SELECT cents FROM playusd_wallets WHERE user_id='alice'").get().cents;
-  assert.equal(balanceBefore,12334);
+  assert.equal(balanceBefore,3342334);
   const eventCountBefore=db.prepare("SELECT COUNT(*) AS n FROM community_wallet_events").get().n;
   assert.equal((await (await get("alice",wallet+"?after=0")).json()).events.length,1);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM community_wallet_events").get().n,eventCountBefore);
@@ -87,17 +89,17 @@ test("Rain and transfers issue idempotent normal-wallet events, notify recipient
   const transfer={action:"transfer",id:transferId,recipient:initial[1].profile.id,cents:7000};
   assert.equal((await post("alice",chat,transfer)).status,200);
   assert.equal((await post("alice",chat,transfer)).status,200);
-  assert.equal((await post("alice",chat,{...transfer,id:crypto.randomUUID(),cents:40000})).status,409);
+  assert.equal((await post("alice",chat,{...transfer,id:crypto.randomUUID(),cents:4000000})).status,409);
   const aliceEvents=(await (await get("alice",wallet+"?after=0")).json()).events;
   const bobSync=(await (await get("bob",wallet+"?after=0")).json());
-  assert.deepEqual(aliceEvents.map(x=>x.delta),[3334,-7000]);
-  assert.deepEqual(bobSync.events.map(x=>x.delta),[3333,7000]);
+  assert.deepEqual(aliceEvents.map(x=>x.delta),[3333334,-7000]);
+  assert.deepEqual(bobSync.events.map(x=>x.delta),[3333333,7000]);
   assert.equal(bobSync.notifications.length,1);
   assert.equal(bobSync.notifications[0].cents,7000);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM community_transfers").get().n,1);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM community_notifications").get().n,1);
-  assert.equal(db.prepare("SELECT cents FROM playusd_wallets WHERE user_id='alice'").get().cents,5334);
-  assert.equal(db.prepare("SELECT cents FROM playusd_wallets WHERE user_id='bob'").get().cents,13333);
+  assert.equal(db.prepare("SELECT cents FROM playusd_wallets WHERE user_id='alice'").get().cents,3335334);
+  assert.equal(db.prepare("SELECT cents FROM playusd_wallets WHERE user_id='bob'").get().cents,3343333);
   assert.equal(db.prepare("PRAGMA table_info(community_profiles)").all().some(row=>row.name==="cents"),false);
 
   const endCursor=bobSync.events.at(-1).seq;
@@ -124,6 +126,6 @@ test("UI pulls server credits into normal wallet and Mines Battles is fully unli
  assert.doesNotMatch(shell,/DonutCashier|DonutSMP|DSMP/);
  assert.match(chat,/chat-profile-stats/);
  assert.doesNotMatch(chat,/Available to send <strong>|Chat balance/);
- assert.match(chat,/No separate chat currency/);
+ assert.match(chat,/await prepareTransfer\(\)/);
  assert.doesNotMatch(chat,/board\?\.profile\.cents|Rain and received-transfer credits are currently transferable/);
 });

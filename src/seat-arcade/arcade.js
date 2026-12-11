@@ -1,3 +1,4 @@
+import { currentTier, tiers } from "./tiers";
 import { mountRankModel, rankFallback, stopRankModel } from "./rank-models";
 
 export function mountArcade(app, layer, toastNode, games, getState, onAction, onSlots) {
@@ -80,23 +81,12 @@ listen(window,'resize',()=>closeDropdown());listen(window,'scroll',e=>{if(active
 listen(document,'keydown',e=>{if(!activeDropdown)return;const options=[...activeDropdown.menu.querySelectorAll('.site-option')],i=options.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeDropdown(true)}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const j=e.key==='Home'?0:e.key==='End'?options.length-1:e.key==='ArrowDown'?(i+1)%options.length:(i-1+options.length)%options.length;options[j]?.focus()}else if(e.key==='Tab')closeDropdown()});
 function lobby(){let list=games.filter(g=>(category==='all'||category===g[2]||category==='recent'&&recent.includes(g[0])||category==='favourites'&&favs.has(g[0]))&&g[1].toLowerCase().includes(query.toLowerCase()));if(sort==='az')list.sort((a,b)=>a[1].localeCompare(b[1]));if(sort==='za')list.sort((a,b)=>b[1].localeCompare(a[1]));const all=category==='all'&&!query;return ('<div class="banner-carousel"><div class="banners banner-track"><button class="banner" data-act="cat:arcade"><div><span class="tag">'+I('gift').replace('<svg','<svg style="width:12px;height:12px"')+' BlockBet</span><h2>Play with<br>Play USD</h2><p>Explore BlockBet Originals</p></div></button></div></div>')+'<nav class="categories" aria-label="Game categories">'+groups.map(g=>btn(g[1],'cat:'+g[0],'category'+(category===g[0]?' active':''),g[2])).join('')+'</nav><div class="toolbar"><button type="button" class="mobile-search-toggle round" data-act="mobile-search" aria-label="Search games">'+I('search')+'</button><label class="search">'+I('search')+'<input id="search" type="search" aria-label="Search games" placeholder="Search game" value="'+esc(query)+'"></label>'+siteSelect('sort','Sort games')+siteSelect('filter','Filter games')+''+'<div class="toolbar-end"><button type="button" class="pill random-icon" data-act="random" aria-label="Random game">'+I('diefilled')+'<span>Random</span></button><button type="button" class="pill density-icon" data-act="card-density" aria-label="Change card size" aria-pressed="'+(stored('blockbet-density',3)===4)+'">'+I('tune')+'</button></div>'+'</div><div id="shelves">'+shelves(list,all)+'</div>'+history()}
 function shelves(list,all){if(!all)return catalogueGrid(query?'Search results':groups.find(x=>x[0]===category)?.[1]||'Games',list);return (recent.length?shelf('Jump back in','history',recent.map(id=>games.find(g=>g[0]===id)).filter(Boolean),'recent'):'')+shelf('Originals','originals',list.filter(g=>g[2]==='arcade'),'originals')+shelf('Table games','cards',list.filter(g=>g[2]==='tables'),'tables')+shelf('Packs','box',list.filter(g=>g[2]==='packs'),'packs')}
-const tiers = [
- { kind:'base', title:'Base', xp:0, perk:'Access all Play USD games' },
- { kind:'bronze', title:'Bronze', xp:1000, perk:'Bronze 3D emblem' },
- { kind:'silver', title:'Silver', xp:5000, perk:'Silver 3D emblem' },
- { kind:'gold', title:'Gold', xp:25000, perk:'Animated gold emblem' },
- { kind:'platinum', title:'Platinum', xp:100000, perk:'Platinum 3D emblem' },
- { kind:'emerald', title:'Emerald', xp:300000, perk:'Emerald 3D emblem' },
- { kind:'diamond', title:'Diamond', xp:750000, perk:'Diamond 3D emblem' },
- { kind:'obsidian', title:'Obsidian', xp:1500000, perk:'Obsidian 3D emblem' },
-];
 let tierIndex=0, rankKey='';
-function currentTier(xp){return tiers.findLastIndex(tier=>xp>=tier.xp)}
 let affiliateBack='/';
 function affiliate(){return '<section class="affiliate"><div class="aff-heading">'+btn('','aff-back','round aff-back','back')+'<h1>Affiliates</h1></div><div class="empty">There is no active affiliate program.</div></section>'}
 function redeem(){return '<section class="redeem"><h1 class="page-title">Redeem a code</h1><div class="empty">There are no active promo codes.</div></section>'}
-function wallet(){const state=getState();return '<div class="pop wallet" role="dialog" aria-label="Play USD wallet"><div class="balance-title">Play USD balance</div><div class="big-number">'+usd(getState().balance)+'</div><div class="wallet-row"><span class="coin">$</span><div><strong>Play USD</strong><small>Play money · No cash value</small></div></div>'+'<p class="wallet-reset-help">Reset is available when your balance is below $0.10.</p>'+
-  '<button type="button" class="pill primary" data-act="reset-wallet" '+(state.balance>=10||state.resetting?'disabled':'')+'>'+(state.resetting?'Resetting…':'Reset to 100K')+'</button>'+
+function wallet(){const state=getState();return '<div class="pop wallet" role="dialog" aria-label="Play USD wallet"><div class="balance-title">Play USD balance</div><div class="big-number">'+usd(getState().balance)+'</div><div class="wallet-row"><span class="coin">$</span><div><strong>Play USD</strong><small>Play money · No cash value</small></div></div>'+'<p class="wallet-reset-help">Reset replaces your balance with 100,000 Play USD. If you run out, reset takes two seconds.</p>'+
+  '<button type="button" class="pill primary" data-act="reset-wallet" '+(state.resetting?'disabled':'')+'>'+(state.resetting?'Resetting…':'Reset to 100K')+'</button>'+
   btn('Send Play USD','chat','pill')+btn('Close','close-wallet','pill')+
   (state.walletNotice?'<p role="status">'+esc(state.walletNotice)+'</p>':'')+'</div>'}
 function account(){const state=getState();return '<div class="pop menu" role="dialog" aria-label="Account menu">'+(state.isGuest?btn('Log in','sign-in','','person')+btn('Register','sign-up','','person'):'<p>'+esc(state.displayName||'BlockBet player')+' · '+tiers[currentTier(state.xp)].title+'</p>'+btn('Account details','account-details','','person')+btn('Transactions','transactions','','receipt')+btn('Sign out','sign-out','logout','logout'))+'<hr>'+btn('Rewards','rewards','','gift')+btn('Play control','responsible','','shield')+'</div>'}
@@ -171,7 +161,7 @@ listen(document,'keydown',e=>{if(!mobileMenuOpen)return;if(e.key==='Escape'){e.p
 listen(window,'resize',()=>{if(mobileMenuOpen&&!mobileLayout())closeMobileMenu(false,true)},{passive:true});
 
 function fullAccount(){const state=getState();return '<section class="full-account"><div class="account-group">'+(state.isGuest?menuRow('Log in','person','sign-in')+menuRow('Register','person','sign-up'):menuRow('Account details','person','account-details')+menuRow('Transactions','receipt','transactions')+menuRow('Sign out','logout','sign-out','logout-row'))+'</div><div class="account-group">'+menuRow('Play control','shield','responsible')+menuRow('Help center','info','help')+'</div></section>'}
-function chatContents(closeAction){return '<header class="chat-top">'+btn('General','chat-rules','pill','navchat')+btn('',closeAction,'round','close')+'</header><div class="chat-messages" data-blockbet-chat></div>'}
+function chatContents(closeAction){return '<header class="chat-top">'+btn('General','chat-rules','pill','navchat')+btn('',closeAction,'round','close').replace('<button ','<button aria-label="Close chat" ')+'</header><div class="chat-messages" data-blockbet-chat></div>'}
 function fullChat(){return lobby()}
 let chatReturnFocus=null;
 function syncChatPanel(){
@@ -187,7 +177,7 @@ function syncChatPanel(){
 }
 function toggleChat(force){const next=typeof force==='boolean'?force:!chat;if(next&&mobileMenuOpen)closeMobileMenu(false,true);if(next){pop='';sub='';modal='';}chat=next;render();}
 listen(window.matchMedia('(max-width:680px)'),'change',()=>{syncChatPanel();syncMobileNav()});
-listen(document,'keydown',e=>{if(!chat||modal||!mobileLayout())return;if(e.key==='Tab'){const panel=document.getElementById('dg-chat-panel'),items=[...panel.querySelectorAll('button:not(:disabled),input:not(:disabled),a[href]')].filter(x=>x.getClientRects().length),i=items.indexOf(document.activeElement);if(i<0||(e.shiftKey&&i===0)||(!e.shiftKey&&i===items.length-1)){e.preventDefault();items[e.shiftKey?items.length-1:0]?.focus()}}},true);
+listen(document,'keydown',e=>{if(!chat||modal||!mobileLayout()||document.querySelector('.chat-profile-overlay'))return;if(e.key==='Tab'){const panel=document.getElementById('dg-chat-panel'),items=[...panel.querySelectorAll('button:not(:disabled),input:not(:disabled),a[href]')].filter(x=>x.getClientRects().length),i=items.indexOf(document.activeElement);if(i<0||(e.shiftKey&&i===0)||(!e.shiftKey&&i===items.length-1)){e.preventDefault();items[e.shiftKey?items.length-1:0]?.focus()}}},true);
 
 let renderKeys={rail:'',header:'',page:'',history:'',chat:null};
 function pageKey(){const p=path();return (p==='/'||p.startsWith('/category/'))?JSON.stringify([p,category,query,sort,[...favs],recent]):p}

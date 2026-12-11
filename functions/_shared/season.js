@@ -1,4 +1,6 @@
 export const START_CENTS = 10_000_000;
+export const RAIN_ROUND_MS = 180_000;
+export const RAIN_CENTS = 10_000_000;
 const SEASON_ID = "2026-12-play-usd-100k";
 
 export async function seasonStartedAt(env) {
@@ -21,8 +23,8 @@ export async function startSeason(env, now = Date.now()) {
     env.DB.prepare("UPDATE pvp_rooms SET status='expired',winner_id=NULL,result_text='Economy reset',"+
       "updated_ms=?2,finished_ms=?2 WHERE status IN ('waiting','active') AND "+pending).bind(SEASON_ID,now),
     env.DB.prepare("UPDATE community_rain SET paid=1 WHERE paid=0 AND "+pending).bind(SEASON_ID),
-    env.DB.prepare("UPDATE rain_pots SET cents=10000 WHERE round=?2 AND "+pending)
-      .bind(SEASON_ID,Math.floor(now/420000)),
+    env.DB.prepare("UPDATE rain_pots SET cents=?3 WHERE round=?2 AND "+pending)
+      .bind(SEASON_ID,Math.floor(now/RAIN_ROUND_MS),RAIN_CENTS),
     env.DB.prepare("INSERT OR IGNORE INTO playusd_wallets(user_id,cents,initialized,updated_ms) "+
       "SELECT id,?2,1,?3 FROM auth_users WHERE "+pending).bind(SEASON_ID,START_CENTS,now),
     env.DB.prepare("UPDATE playusd_wallets SET cents=?2,initialized=1,generation=generation+1,updated_ms=?3 WHERE "+pending)

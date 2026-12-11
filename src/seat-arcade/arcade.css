@@ -447,3 +447,18 @@ body:has(.blockbet-arcade) { overflow: auto; }
 .blockbet-arcade .room-title h1 { margin: 0; }
 
 .banner-carousel .banner-track:has(.banner:only-child) { grid-template-columns: 1fr; }
+
+.blockbet-chat-panel .community-compact{display:flex;flex-direction:column;gap:10px;padding:0;min-height:0}
+.blockbet-chat-panel .community-rain{padding:12px;background:#30343b;border:1px solid #484049;border-radius:15px}
+.blockbet-chat-panel .community-rain h2{color:var(--accent);font-size:17px}
+.blockbet-chat-panel .community-rain .bet-btn,.seat-player-profile .community-form .bet-btn{background:var(--accent);color:#28170f;border-color:transparent}
+.blockbet-chat-panel .chat-thread{background:#22252b;border-color:#3c4049;min-height:160px}
+.blockbet-chat-panel .chat-player{color:var(--accent);font-weight:750}
+.blockbet-chat-panel .chat-avatar{background:#40332c;color:var(--accent)}
+.blockbet-chat-panel .chat-compose input,.seat-player-profile .community-form input{background:#191b20;border-color:#494d57;color:#f7f7f9}
+.seat-player-profile{background:#262a30;border-color:#3c4049;border-radius:24px;max-height:calc(100dvh - 32px);overflow:auto}
+.seat-player-profile .profile-rank{display:grid;justify-items:center;gap:4px;margin:4px 0 12px}
+.seat-player-profile .rank-model{position:relative;width:144px;height:144px}
+.seat-player-profile .profile-rank strong{color:var(--accent);font-size:23px}
+.seat-player-profile .profile-rank small{color:#a7aab4}
+.seat-player-profile .chat-profile-stats>div{background:#30343b;border-color:#414650}
