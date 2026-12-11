@@ -58,7 +58,7 @@ export function Arcade() {
           resetPending.current = true;
           setResetting(true);
           setWalletNotice("");
-          void currentReset.current().then(error => setWalletNotice(error ?? "Balance reset to 100,000 Play USD."))
+          void currentReset.current().then(error => setWalletNotice(error ?? "Balance reset to 100,000 USD."))
             .catch(() => setWalletNotice("Could not reset the wallet. Try again."))
             .finally(() => {
               resetPending.current = false;

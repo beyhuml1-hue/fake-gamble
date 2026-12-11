@@ -30,7 +30,7 @@ export function Race(){
   return <section className="arcade-race">
     <header className="arcade-hero-card">
       <div><p className="arcade-kicker">Daily leaderboard</p><h1>Race</h1>
-        <p>Ranked by net Play USD profit from today's reported games.</p></div>
+        <p>Ranked by net USD profit from today's reported games.</p></div>
       <div><small>RESETS AT 00:00 UTC</small><strong className="race-clock">{feed?clock:"--:--:--"}</strong></div>
     </header>
     <div className="race-results">

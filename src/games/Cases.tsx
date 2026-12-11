@@ -134,7 +134,7 @@ export function Cases({title = "Rift Packs"}: {title?: string} = {}){
    try{
      let result:Opening;
      if(isGuest){
-       if(!debit(request.stake))throw new Error('Not enough Play USD.');
+       if(!debit(request.stake))throw new Error('Not enough USD.');
        const bundle=pickBundle(random());
        result={...request,bundle,cards:CARD_BUNDLES[bundle].cards,payout:casePayout(request.stake,bundle)};
        const units=rebateRemainder.current+request.stake;
@@ -202,7 +202,7 @@ export function Cases({title = "Rift Packs"}: {title?: string} = {}){
      <form className="pack-purchase" onSubmit={open}>
        <div className="pack-control-heading"><div><small>OPENING TERMINAL</small><h2>{pack} Rift</h2></div><span>4 CARDS</span></div>
        <p>Four cards per pack. Different designs and returns.</p>
-       <label htmlFor="case-price">Bet amount · Play USD</label>
+       <label htmlFor="case-price">Bet amount · USD</label>
        <div className="pack-price-input"><span>$</span><input id="case-price" inputMode="decimal" type="number" min="1" max="1000000" step="0.01" value={amount} disabled={busy||retry} onChange={e=>changePrice(e.target.value)}/></div>
        <div className="pack-price-actions">
          <button type="button" disabled={busy||retry} onClick={()=>changePrice(String(Math.max(1,Math.round(Number(amount)*50)/100)))}>½</button>
@@ -212,7 +212,7 @@ export function Cases({title = "Rift Packs"}: {title?: string} = {}){
        <button type="submit" className="pack-buy" disabled={busy||!isGuest&&!walletReady}>{phase==='requesting'?'Securing…':busy?'Opening…':retry?'Recover opening':complete?'Open another pack':'Open Pack'}</button>
        {error&&<p role="alert" className="form-error">{error}</p>}
        <div className="pack-purchase-meta"><span>98% BASE RTP</span><span>RANDOMISED DROPS</span></div>
-       <p className="pack-economy">Wins and losses are based on the combined return from all four cards. Opening deducts the full stake; losing packs return less than the stake. The result is settled once before the animation. Fictional Play USD only.</p>
+       <p className="pack-economy">Wins and losses are based on the combined return from all four cards. Opening deducts the full stake; losing packs return less than the stake. The result is settled once before the animation. Fictional USD only.</p>
      </form>
    </div>
    <details className="pack-probabilities">

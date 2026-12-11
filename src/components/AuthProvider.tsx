@@ -261,7 +261,7 @@ export function AuthProvider({ children }: { children: (key: string, adjustment?
         {notice && <p className="auth-notice" role="status">{notice}</p>}
         {error && <p className="auth-error" role="alert">{error}</p>}
 
-        <p className="auth-fineprint">18+ · Play USD is simulated.</p>
+        <p className="auth-fineprint">18+</p>
       </section>
     </div>}
     </AuthContext.Provider>

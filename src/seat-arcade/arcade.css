@@ -462,3 +462,5 @@ body:has(.blockbet-arcade) { overflow: auto; }
 .seat-player-profile .profile-rank strong{color:var(--accent);font-size:23px}
 .seat-player-profile .profile-rank small{color:#a7aab4}
 .seat-player-profile .chat-profile-stats>div{background:#30343b;border-color:#414650}
+
+.pop.wallet .wallet-reset-button{width:100%;justify-content:center;margin:12px 0 0}

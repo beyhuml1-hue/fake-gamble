@@ -44,9 +44,9 @@ export async function onRequestPost({request,env}){
   if(input?.action==="reset"){
    const written=await env.DB.prepare(
      "UPDATE playusd_wallets SET cents=?2,generation=generation+1,updated_ms=?3 "+
-     "WHERE user_id=?1 AND initialized=1 AND generation=?4 AND (cents>=10 OR updated_ms<=?3-2000)")
+     "WHERE user_id=?1 AND initialized=1 AND generation=?4 AND cents<10 AND updated_ms<=?3-2000")
      .bind(user.id,START_CENTS,now,input.generation??0).run();
-   if(!written.meta?.changes)return json({error:"Wait two seconds after running out, or refresh if your wallet changed."},409);
+   if(!written.meta?.changes)return json({error:"Reset becomes available two seconds after your balance falls below $0.10."},409);
    const wallet=await readBalance(env,user);
    return json({ok:true,balance:wallet.cents,generation:wallet.generation,ready:true,fictional:true});
   }

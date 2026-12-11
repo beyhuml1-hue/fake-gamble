@@ -118,7 +118,7 @@ export function ArcadeRound({game}: {game: {id: string; name: string; blurb: str
     pending.current = null;
     const paid = wallet.credit(payout(wager,multiplier));
     wallet.record(game.id === "pig-race" ? "Derby" : game.name,wager,paid);
-    setMessage(result + (paid ? " · " + formatUSD(paid) + " Play USD returned" : " · Round lost"));
+    setMessage(result + (paid ? " · " + formatUSD(paid) + " USD returned" : " · Round lost"));
     setStake(0);
   }
 
@@ -155,7 +155,7 @@ export function ArcadeRound({game}: {game: {id: string; name: string; blurb: str
     }
     const wager = betCents(isCase ? CASES[selected]!.price : amount,wallet.balance);
     if (wager == null || !wallet.debit(wager)) {
-      setError("Enter a stake of at least $0.10 within your Play USD balance.");
+      setError("Enter a stake of at least $0.10 within your USD balance.");
       return;
     }
     pending.current={stake:wager,claimed:0};
@@ -286,7 +286,7 @@ export function ArcadeRound({game}: {game: {id: string; name: string; blurb: str
     isPoker ? "Deal" : isCase ? "Create battle" : isDerby ? "Race" : isStocks ? "Place order" : "Play";
   const quote = isSlide ? Math.max(0,target-1) : isDouble ? doublePayouts[choice]!-1 : 0;
   const profit = stake && (board || isRps) ? Math.max(0,payout(stake,total)-stake) : payout(Math.round(amount*100),quote);
-  return <GameLayout title={game.name} note={isCase ? "VS Computer" : "Play USD"} panel={
+  return <GameLayout title={game.name} note={isCase ? "VS Computer" : "USD"} panel={
     <BetPanel amount={isCase?CASES[choice]!.price:amount} onAmount={setAmount} locked={animating||Boolean(stake)||isCase}
       profitCents={profit} error={error} showProfit={!isCase&&!isPoker&&!isDouble&&!isStocks&&!isDerby}
       label={label} onAction={()=>play()} cashout={Boolean(stake)}

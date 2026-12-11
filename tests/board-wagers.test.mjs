@@ -17,7 +17,7 @@ test("Chess and Uno run wallet-backed wagers instead of practice lobbies",()=>{
   assert.match(board,/if\(!stake\)return;/);
   assert.match(board,/locked=\{!playing\}/);
   assert.match(board,/Forfeit · lose stake/);
-  assert.match(board,/note="VS Computer · Play USD"/);
+  assert.match(board,/note="VS Computer · USD"/);
 });
 test("Both computer games settle finished rounds and cannot reset for free",()=>{
   assert.match(board,/if\(ended\) onFinish\(board\.isCheckmate\(\)/);
