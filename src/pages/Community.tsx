@@ -1,7 +1,7 @@
 import {apiJSON,errorMessage} from "../lib/api";
 import {createPortal} from "react-dom";
 import "../games/uno-matches.css";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../components/AuthProvider";
 import { formatUSD } from "../lib/money";
 import { useWallet } from "../state/wallet";
@@ -22,6 +22,31 @@ type PublicStats={
 
 const URL = "/api/auth/community";
 
+const messageTime = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+
+function Rain({ rain, disabled, join }: { rain: Board["rain"]; disabled: boolean; join: () => void }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const end = Date.now() + rain.endsAt - rain.now;
+    const tick = () => setSeconds(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
+    tick();
+    const timer = window.setInterval(tick, 500);
+    return () => window.clearInterval(timer);
+  }, [rain.endsAt, rain.now]);
+
+  const countdown = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return <section className="community-rain" aria-labelledby="rain-title">
+    <div>
+      <h2 id="rain-title">{formatUSD(rain.cents)} Rain</h2>
+      <p>{countdown} left · {rain.count} joined</p>
+    </div>
+    <button className="bet-btn" type="button" disabled={disabled || !!rain.joined || !seconds} onClick={join}>
+      {rain.joined ? "Joined" : seconds ? "Join Rain" : "Round closed"}
+    </button>
+    <p className="rain-details">Join to split the USD pot every {(rain.intervalMs ?? 420_000) / 60_000} minutes.</p>
+  </section>;
+}
+
 export function Community({ compact = false }: { compact?: boolean } = {}) {
   const { isGuest, canSignIn, showSignIn } = useAuth();
   const {walletReady,prepareTransfer,syncSocialWallet}=useWallet();
@@ -41,23 +66,38 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [offline, setOffline] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-  const request = useRef(0);
+  const request = useRef<AbortController | null>(null);
   const lastTransfer = useRef<{ id: string; recipient: string; cents: number } | null>(null);
   const thread = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
 
-  const refresh = useCallback(async () => {
-    const version = ++request.current;
+  const refresh = useCallback(async (immediate = false) => {
+    if (request.current && !immediate) return;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 12_000);
     try {
-      const response = await fetch(URL, { cache: "no-store" });
+      const response = await fetch(URL, { cache: "no-store", signal: controller.signal });
       if (!response.ok) throw new Error();
       const data: Board = await response.json();
-      if (version !== request.current) return;
-      setBoard(data);
+      if (request.current !== controller) return;
+      setBoard(previous => {
+        if (!previous) return data;
+        const messages = previous.messages.length === data.messages.length &&
+          previous.messages.every((item, index) => item.id === data.messages[index]?.id)
+          ? previous.messages : data.messages;
+        const players = previous.players.length === data.players.length &&
+          previous.players.every((item, index) => item.id === data.players[index]?.id && item.label === data.players[index]?.label)
+          ? previous.players : data.players;
+        return { ...data, messages, players };
+      });
       setOffline(false);
     } catch {
-      if (version === request.current) setOffline(true);
+      if (request.current === controller) setOffline(true);
+    } finally {
+      window.clearTimeout(timeout);
+      if (request.current === controller) request.current = null;
     }
   }, []);
 
@@ -93,36 +133,35 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
     poll();
     const timer = window.setInterval(poll, 5000);
     window.addEventListener("focus", poll);
+    document.addEventListener("visibilitychange", poll);
     return () => {
-      ++request.current;
+      const pending = request.current;
+      request.current = null;
+      pending?.abort();
       window.clearInterval(timer);
       window.removeEventListener("focus", poll);
+      document.removeEventListener("visibilitychange", poll);
     };
   }, [isGuest, refresh]);
 
   useEffect(() => {
-    if (!board) return;
-    const end = Date.now() + board.rain.endsAt - board.rain.now;
-    const tick = () => setSeconds(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
-    tick();
-    const timer = window.setInterval(tick, 250);
-    return () => window.clearInterval(timer);
-  }, [board]);
-
-  useEffect(() => {
-    if (follow.current && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+    if (!follow.current || !thread.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (follow.current && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [board?.messages, aiMessages]);
 
   useEffect(()=>{
     if(!selected){setPlayerStats(null);setStatsLoading(false);return;}
-    let disposed=false;
+    const controller = new AbortController();
     setPlayerStats(null);setProfileXP(null);setStatsLoading(true);
-    void fetch(URL+"?player="+encodeURIComponent(selected.id),{cache:"no-store"})
+    void fetch(URL+"?player="+encodeURIComponent(selected.id),{cache:"no-store",signal:controller.signal})
       .then(async response=>response.ok?response.json():null)
-      .then(data=>{if(!disposed){setPlayerStats(data?.stats||null);setProfileXP(typeof data?.xp === "number" && Number.isFinite(data.xp) ? Math.max(0, data.xp) : null);}})
+      .then(data=>{if(!controller.signal.aborted){setPlayerStats(data?.stats||null);setProfileXP(typeof data?.xp === "number" && Number.isFinite(data.xp) ? Math.max(0, data.xp) : null);}})
       .catch(()=>{})
-      .finally(()=>{if(!disposed)setStatsLoading(false);});
-    return()=>{disposed=true;};
+      .finally(()=>{if(!controller.signal.aborted)setStatsLoading(false);});
+    return () => controller.abort();
   },[selected?.id]);
 
   useEffect(()=>{
@@ -152,18 +191,42 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
   },[selected?.id]);
   useEffect(() => {
     if (!selected || statsLoading || !rank || !rankHost.current) return;
-    mountRankModel(rankHost.current, rank.kind === "platinum", rank.kind);
-    return stopRankModel;
+    const host = rankHost.current;
+    let mounted = false;
+    const timer = window.setTimeout(() => {
+      mounted = true;
+      mountRankModel(host, rank.kind === "platinum", rank.kind, true);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      if (mounted) stopRankModel();
+    };
   }, [selected, statsLoading, rank]);
 
-  function mention(body:string){
-    const parts=body.split(/(@Player [0-9A-F]{6}|@[a-z]+)/gi);
-    return parts.map((fragment,index)=>{
-      const matches=board?.players?.filter(p=>("@"+p.label).toLowerCase()===fragment.toLowerCase())??[];
-      const person=matches.length===1?matches[0]:null;
-      return person?<button key={index} type="button" className="chat-inline-mention" onClick={()=>setSelected(person)}>{fragment}</button>:fragment;
-    });
-  }
+  const messageRows = useMemo(() => {
+    const mentions = new Map<string, Player | null>();
+    for (const player of board?.players ?? []) {
+      const key = "@" + player.label.toLowerCase();
+      mentions.set(key, mentions.has(key) ? null : player);
+    }
+    function openProfile(player: Player) {
+      setSelected(player);
+      setAmount("");
+    }
+    return board?.messages.map(row => (
+      <article key={row.id} className={row.kind === "bigwin" ? "chat-message chat-bigwin" : "chat-message"}>
+        <button type="button" className="chat-player" onClick={() => openProfile({ id: row.playerId, label: row.label })}>
+          <span className="chat-avatar" aria-hidden="true">{row.label.split(" ").at(-1)?.slice(0,2)}</span>{row.label}
+        </button>
+        <time dateTime={new Date(row.at).toISOString()}>{messageTime.format(row.at)}</time>
+        <p>{row.body.split(/(@Player [0-9A-F]{6}|@[a-z]+)/gi).map((fragment, index) => {
+          const player = mentions.get(fragment.toLowerCase());
+          return player ? <button key={index} type="button" className="chat-inline-mention"
+            onClick={() => openProfile(player)}>{fragment}</button> : fragment;
+        })}</p>
+      </article>
+    ));
+  }, [board?.messages, board?.players]);
 
   async function action(payload: object, onSuccess?: () => void) {
     if (busy) return;
@@ -173,10 +236,10 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
     try {
       await apiJSON(URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       onSuccess?.();
+      void refresh(true);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
-      await refresh();
       setBusy(false);
     }
   }
@@ -218,21 +281,11 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
     <p role="status">{offline ? "Chat is unavailable. Trying again…" : "Opening chat…"}</p>
   </section>;
 
-  const countdown = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   return (
     <section className={compact ? "community-page community-compact" : "community-page"}>
       {!compact && <header className="community-heading"><h1>Live Chat</h1></header>}
-      <section className="community-rain" aria-labelledby="rain-title">
-        <div>
-          <h2 id="rain-title"><span aria-hidden="true" className="arcade-art chat-rain-art" data-game="rain"/>{formatUSD(board.rain.cents)} Rain</h2>
-          <p>{countdown} left · {board.rain.count} joined</p>
-        </div>
-        <button className="bet-btn" type="button" disabled={busy || offline || !!board.rain.joined || !seconds}
-          onClick={() => void action({ action: "join", round: board.rain.round })}>
-          {board.rain.joined ? "Joined" : seconds ? "Join Rain" : "Round closed"}
-        </button>
-        <p className="rain-details">Join to split the USD pot every {(board.rain.intervalMs ?? 420_000) / 60_000} minutes.</p>
-      </section>
+      <Rain rain={board.rain} disabled={busy || offline}
+        join={() => void action({ action: "join", round: board.rain.round })} />
 
       {offline && <p role="status">Chat disconnected. Trying again…</p>}
       {error && <p className="neg" role="alert">{error}</p>}
@@ -282,19 +335,10 @@ export function Community({ compact = false }: { compact?: boolean } = {}) {
           const box = event.currentTarget;
           follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < 32;
         }}>
-        {board.messages.length ? board.messages.map(row => (
-          <article key={row.id} className={row.kind==="bigwin"?"chat-message chat-bigwin":"chat-message"}>
-            <button type="button" className="chat-player" disabled={busy} onClick={() => {
-              setSelected({ id: row.playerId, label: row.label });
-              setAmount("");
-            }}><span className="chat-avatar" aria-hidden="true">{row.label.split(" ").at(-1)?.slice(0,2)}</span>{row.label}</button>
-            <time dateTime={new Date(row.at).toISOString()}>{new Date(row.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
-            <p>{mention(row.body)}</p>
-          </article>
-        )) : <p>No messages yet.</p>}
+        {messageRows?.length ? messageRows : <p>No messages yet.</p>}
         {aiMessages.slice(-20).map((row,i)=><article key={"ai-"+row.at+"-"+i} className={"chat-message ai-"+row.role}>
           <strong className="chat-player">{row.role==="assistant"?"✦ BlockBet AI":"You → @ai"}</strong>
-          <time dateTime={new Date(row.at).toISOString()}>{new Date(row.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time>
+          <time dateTime={new Date(row.at).toISOString()}>{messageTime.format(row.at)}</time>
           <p>{row.body}</p>
         </article>)}
       </div>

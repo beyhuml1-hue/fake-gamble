@@ -248,8 +248,15 @@ export function WalletProvider({ email, children, adjustment }: {
       }
       if(Number.isSafeInteger(data.balance)&&data.balance!>=0&&data.balance!<=MAX_BALANCE&&!opsRef.current.length){
         balanceRef.current=data.balance!;
-        setSaved(prev=>({...prev,balance:data.balance!,generation:generationRef.current,pendingOps:opsRef.current,
-          history:data.seasonStart?prev.history.filter(row=>row.at>=data.seasonStart!):prev.history}));
+        setSaved(prev => {
+          const cutoff = data.seasonStart ?? 0;
+          const history = prev.history.some(row => row.at < cutoff)
+            ? prev.history.filter(row => row.at >= cutoff) : prev.history;
+          const pendingOps = opsRef.current;
+          if (prev.balance === data.balance && prev.generation === generationRef.current &&
+              history === prev.history && pendingOps.length === (prev.pendingOps?.length ?? 0)) return prev;
+          return { ...prev, balance: data.balance!, generation: generationRef.current, pendingOps, history };
+        });
         return data.balance!;
       }
     }catch{/* Network failure is retried; pending operations remain on disk. */}
@@ -267,9 +274,13 @@ export function WalletProvider({ email, children, adjustment }: {
         const response=await fetch("/api/auth/wallet-events?notices=1",{cache:"no-store",credentials:"same-origin"});
         if(!response.ok||disposed)return;
         const payload=await response.json() as {notifications?:WalletNotification[]};
-        if(Array.isArray(payload.notifications))setNotifications(payload.notifications.filter(n=>
-          typeof n.id==="string"&&typeof n.sender==="string"&&Number.isSafeInteger(n.cents)&&n.cents>0
-        ).slice(0,5));
+        if (Array.isArray(payload.notifications)) {
+          const next = payload.notifications.filter(n =>
+            typeof n.id === "string" && typeof n.sender === "string" && Number.isSafeInteger(n.cents) && n.cents > 0
+          ).slice(0,5);
+          setNotifications(previous => previous.length === next.length &&
+            previous.every((item, index) => item.id === next[index]?.id) ? previous : next);
+        }
       }catch{/* Retry on next poll. */}
       finally{bootRef.current=false;}
     };
@@ -356,15 +367,16 @@ export function WalletProvider({ email, children, adjustment }: {
     },
     openCashier: () => setCashierNonce((n) => n + 1),
     resetBalance: async () => {
-      if (balanceRef.current >= MIN_BET) return "Reset is available when your balance is below $0.10.";
+      if (balanceRef.current >= START_CENTS) return "Reset is available below $100,000.";
+      const ranOut = balanceRef.current < MIN_BET;
       if (email === "phone") {
-        await new Promise(resolve => window.setTimeout(resolve, 2000));
+        if (ranOut) await new Promise(resolve => window.setTimeout(resolve, 2000));
         balanceRef.current = START_CENTS;
         setSaved(prev => ({ ...prev, balance: START_CENTS }));
         return null;
       }
       if (!walletReadyRef.current || !await flushGameOps()) return "Your wallet is still syncing. Try again in a moment.";
-      await new Promise(resolve => window.setTimeout(resolve, 2000));
+      if (ranOut) await new Promise(resolve => window.setTimeout(resolve, 2000));
       try {
         const response = await fetch("/api/auth/playusd", {
           method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
