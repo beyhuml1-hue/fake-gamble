@@ -1,15 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "../components/AuthProvider";
 import { HighlightPage } from "../components/Highlights";
 import { GAMES } from "../data/games";
-import { Community } from "../pages/Community";
-import { Play } from "../pages/Play";
 import { Race } from "../pages/Race";
 import { Stats } from "../pages/Stats";
 import { useWallet } from "../state/wallet";
 import { mountArcade, type ArcadeState, type LiveBet } from "./arcade";
+
+const Community = lazy(() => import("../pages/Community").then(module => ({ default: module.Community })));
+const Play = lazy(() => import("../pages/Play").then(module => ({ default: module.Play })));
 
 const tableGames = new Set(["blackjack", "roulette", "baccarat", "hilo"]);
 const games = GAMES.map(game => [
@@ -32,17 +33,19 @@ export function Arcade() {
   const currentAuth = useRef(auth);
   const currentReset = useRef(resetBalance);
   const resetPending = useRef(false);
-  const snapshot: ArcadeState = {
+  const snapshot = useMemo<ArcadeState>(() => ({
     balance, history, liveBets, feedError, xp, resetting, walletNotice,
     displayName: auth.displayName, canSignIn: auth.canSignIn, isGuest: auth.isGuest,
-  };
+  }), [balance, history, liveBets, feedError, xp, resetting, walletNotice, auth.displayName, auth.canSignIn, auth.isGuest]);
   const current = useRef(snapshot);
 
   useLayoutEffect(() => {
     currentAuth.current = auth;
     currentReset.current = resetBalance;
-    current.current = snapshot;
-    runtime.current?.render();
+    if (current.current !== snapshot) {
+      current.current = snapshot;
+      runtime.current?.render();
+    }
   });
 
   useLayoutEffect(() => {
@@ -114,7 +117,9 @@ export function Arcade() {
         if (!response.ok) throw new Error("Live bets unavailable");
         const data = await response.json() as { bets: LiveBet[] };
         if (controller.signal.aborted) return;
-        setLiveBets(Array.isArray(data.bets) ? data.bets : []);
+        const next = Array.isArray(data.bets) ? data.bets : [];
+        setLiveBets(previous => previous.length === next.length &&
+          previous.every((bet, index) => bet.id === next[index]?.id && bet.label === next[index]?.label) ? previous : next);
         setFeedError(false);
       } catch {
         if (!controller.signal.aborted) setFeedError(true);
@@ -138,12 +143,15 @@ export function Arcade() {
     <div id="toast" className="blockbet-toast" ref={toast} />
     {slots.page && createPortal(<Routes>
       <Route path="/game/flip" element={<Navigate to="/game/coinflip" replace />} />
-      <Route path="/game/:id" element={<Play />} />
+      <Route path="/game/:id" element={<Suspense fallback={<p role="status">Opening game…</p>}><Play /></Suspense>} />
       <Route path="/race" element={<Race />} />
       <Route path="/stats" element={<Stats />} />
       <Route path="/highlight" element={<HighlightPage />} />
       <Route path="*" element={null} />
     </Routes>, slots.page)}
-    {slots.chat && createPortal(<Community compact />, slots.chat)}
+    {slots.chat && createPortal(
+      <Suspense fallback={<p role="status">Opening chat…</p>}><Community compact /></Suspense>,
+      slots.chat,
+    )}
   </>;
 }

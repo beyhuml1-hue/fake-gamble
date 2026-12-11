@@ -1,3 +1,4 @@
+import { MIN_BET, START_CENTS } from "../lib/money";
 import { currentTier, tiers } from "./tiers";
 import { mountRankModel, rankFallback, stopRankModel } from "./rank-models";
 
@@ -87,11 +88,11 @@ function affiliate(){return '<section class="affiliate"><div class="aff-heading"
 function redeem(){return '<section class="redeem"><h1 class="page-title">Redeem a code</h1><div class="empty">There are no active promo codes.</div></section>'}
 function wallet(){
  const state=getState();
- const canReset=state.balance<10;
+ const canReset=state.balance<START_CENTS;
  return '<div class="pop wallet" role="dialog" aria-label="USD wallet"><div class="balance-title">Balance</div><div class="big-number">'+usd(state.balance)+'</div>'+
   '<button type="button" class="pill primary wallet-reset-button" data-act="reset-wallet" '+(!canReset||state.resetting?'disabled':'')+'>'+
   (state.resetting?'Resetting…':'Reset to $100,000')+'</button>'+
-  '<p class="wallet-reset-help">'+(canReset?'Refills your wallet after a two-second wait.':'Available when your balance is below $0.10.')+'</p>'+
+  '<p class="wallet-reset-help">'+(state.balance<MIN_BET?'Refills your wallet after a two-second wait.':'Available when your balance is below $100,000.')+'</p>'+
   btn('Send USD','chat','pill')+btn('Close','close-wallet','pill')+
   (state.walletNotice?'<p role="status">'+esc(state.walletNotice)+'</p>':'')+'</div>';
 }
@@ -208,14 +209,14 @@ function syncAccountAnchor(){
 }
 listen(window,'resize',scheduleAccountMenu,{passive:true});listen(window,'scroll',scheduleAccountMenu,{passive:true});listen(window.visualViewport,'resize',scheduleAccountMenu);listen(window.visualViewport,'scroll',scheduleAccountMenu);
 function render(){
-closeDropdown();if(path()==='/chat'){chat=true;}const p=path();
+if(path()==='/chat'){chat=true;}const p=path();
 if(!app.querySelector('.shell')){app.innerHTML='<div class="shell"><aside class="rail" aria-label="Main navigation"></aside><div class="container"><header class="top"></header><main></main><footer class="footer"><span>BlockBet</span><span>Virtual USD has no cash value</span></footer></div><div id="chat-slot"></div><div id="mobile-nav-slot"></div></div>';renderKeys={rail:'',header:'',page:'',history:'',chat:null}}
 const shell=app.firstElementChild;shell.classList.toggle('small',compact);
 const rk=JSON.stringify([p,category,chat]);if(renderKeys.rail!==rk){shell.querySelector('.rail').innerHTML='<div class="rail-toggle">'+btn('','rail','round','menu')+'</div>'+nav('Lobby','home','home',p==='/'&&category==='all')+nav('Recents','history','cat:recent',category==='recent'&&(p==='/'||p.startsWith('/category/')))+nav('Favourites','heart','cat:favourites',category==='favourites'&&(p==='/'||p.startsWith('/category/')))+nav('My bets','receipt','mybets',p==='/history')+nav('Originals','dice','cat:arcade',category==='arcade'&&(p==='/'||p.startsWith('/category/')))+'<span class="nav-label">Games</span>'+nav('Table games','cards','cat:tables',category==='tables'&&(p==='/'||p.startsWith('/category/')))+nav('Packs','box','cat:packs',category==='packs'&&(p==='/'||p.startsWith('/category/')))+'<hr><span class="nav-label">Other</span>'+nav('Rewards','gift','rewards',false)+nav('Affiliate','users','affiliate',p==='/affiliate')+nav('Redeem code','ticket','promo',p==='/promo/redeem')+nav('Chat','chat','chat',chat)+nav('Leaderboard','history','race',p==='/race')+nav('Stats','history','stats',p==='/stats')+'';renderKeys.rail=rk}
 const state=getState();const hk=JSON.stringify([pop,sub,state.balance,state.isGuest,state.displayName,state.canSignIn,state.resetting,state.walletNotice]);if(renderKeys.header!==hk){shell.querySelector('.top').innerHTML='<a href="#/" class="brand" aria-label="BlockBet home"><span class="mobile-brand">BB</span><span class="desktop-brand">BLOCK<em>BET</em></span></a><div class="center">'+btn('','rewards','round','gift')+'<div class="cluster">'+btn(usd(state.balance)+' '+I('caret'),'wallet','pill balance-button','coin').replace('<button ','<button aria-label="Open wallet balance" aria-expanded="'+(pop==='wallet')+'" ')+btn('WALLET','wallet','pill primary','walletfilled')+(state.isGuest&&state.canSignIn?btn('Log in','sign-in','pill')+btn('Register','sign-up','pill primary'):btn(esc(state.displayName||'Account')+' ▾','account','profile-button'))+'</div>'+btn('','notifications','round','bell')+'</div><div class="right">'+btn('','focus-search','round','search')+btn('','chat','round','chat')+'</div>'+(pop==='wallet'?wallet():pop==='account'?account():'')+'';renderKeys.header=hk}
 const pk=pageKey(),historyKey=JSON.stringify([tab,limit,state.history,state.liveBets,state.feedError]);const body=shell.querySelector('main');
-if(renderKeys.page!==pk){body.innerHTML=''+(p==='/game/flip'?gameRoom('coinflip'):p.startsWith('/game/')?gameRoom(p.slice(6)):p==='/menu'?fullMenu():p==='/account'?fullAccount():p==='/chat'?fullChat():p==='/affiliate'?affiliate():p==='/promo/redeem'?redeem():['/race','/stats','/highlight'].includes(p)?'<div data-blockbet-page></div>':p==='/history'?'<h1 class="page-title">My bets</h1>'+history():lobby())+'';renderKeys.page=pk;renderKeys.history=historyKey;setupBanners();animateMobileRoute(body,p)}
-else if(renderKeys.history!==historyKey){const historyNode=body.querySelector('#history');if(historyNode)historyNode.outerHTML=history();renderKeys.history=historyKey}
+if(renderKeys.page!==pk){closeDropdown();body.innerHTML=''+(p==='/game/flip'?gameRoom('coinflip'):p.startsWith('/game/')?gameRoom(p.slice(6)):p==='/menu'?fullMenu():p==='/account'?fullAccount():p==='/chat'?fullChat():p==='/affiliate'?affiliate():p==='/promo/redeem'?redeem():['/race','/stats','/highlight'].includes(p)?'<div data-blockbet-page></div>':p==='/history'?'<h1 class="page-title">My bets</h1>'+history():lobby())+'';renderKeys.page=pk;renderKeys.history=historyKey;setupBanners();animateMobileRoute(body,p)}
+else if(renderKeys.history!==historyKey){const historyNode=body.querySelector('#history');if(historyNode){if(historyNode.contains(activeDropdown?.anchor))closeDropdown();historyNode.outerHTML=history()}renderKeys.history=historyKey}
 syncChatPanel();renderKeys.chat=chat;syncAccountAnchor();
 shell.classList.toggle('affiliate-route',p==='/affiliate');shell.classList.toggle('full-chat-route',p==='/chat');shell.classList.toggle('full-menu-route',p==='/menu');syncMobileNav(p);renderModal();onSlots(shell.querySelector('[data-blockbet-page]'),chat?shell.querySelector('[data-blockbet-chat]'):null)}
 
