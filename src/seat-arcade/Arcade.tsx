@@ -1,0 +1,115 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "../components/AuthProvider";
+import { Cashier } from "../components/Cashier";
+import { HighlightPage } from "../components/Highlights";
+import { GAMES } from "../data/games";
+import { Community } from "../pages/Community";
+import { Play } from "../pages/Play";
+import { Race } from "../pages/Race";
+import { Stats } from "../pages/Stats";
+import { useWallet } from "../state/wallet";
+import { mountArcade, type ArcadeState, type LiveBet } from "./arcade";
+
+const tableGames = new Set(["blackjack", "roulette", "baccarat", "hilo"]);
+const games = GAMES.map(game => [
+  game.id, game.name, game.id === "packs" ? "packs" : tableGames.has(game.id) ? "tables" : "arcade",
+] as const);
+
+export function Arcade() {
+  const auth = useAuth();
+  const { balance, history, cashierNonce } = useWallet();
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [liveBets, setLiveBets] = useState<LiveBet[]>([]);
+  const [feedError, setFeedError] = useState(false);
+  const [slots, setSlots] = useState<{ page: Element | null; chat: Element | null }>({ page: null, chat: null });
+  const app = useRef<HTMLDivElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
+  const toast = useRef<HTMLDivElement>(null);
+  const runtime = useRef<ReturnType<typeof mountArcade> | null>(null);
+  const currentAuth = useRef(auth);
+  const snapshot: ArcadeState = {
+    balance, history, liveBets, feedError,
+    displayName: auth.displayName, canSignIn: auth.canSignIn, isGuest: auth.isGuest,
+  };
+  const current = useRef(snapshot);
+
+  useLayoutEffect(() => {
+    currentAuth.current = auth;
+    current.current = snapshot;
+    runtime.current?.render();
+  });
+
+  useLayoutEffect(() => {
+    const mounted = mountArcade(
+      app.current!, layer.current!, toast.current!, games,
+      () => current.current,
+      action => {
+        const auth = currentAuth.current;
+        if (action === "sign-in") auth.showSignIn();
+        if (action === "sign-up") auth.showSignUp();
+        if (action === "sign-out") void auth.logout();
+        if (action === "cashier") setWalletOpen(true);
+      },
+      (page, chat) => setSlots(previous =>
+        previous.page === page && previous.chat === chat ? previous : { page, chat }),
+    );
+    runtime.current = mounted;
+    return () => {
+      runtime.current = null;
+      mounted.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (cashierNonce > 0) setWalletOpen(true);
+  }, [cashierNonce]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let loading = false;
+    async function refresh() {
+      if (loading) return;
+      loading = true;
+      try {
+        const response = await fetch("/api/auth/live-bets", {
+          cache: "no-store", signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Live bets unavailable");
+        const data = await response.json() as { bets: LiveBet[] };
+        if (controller.signal.aborted) return;
+        setLiveBets(Array.isArray(data.bets) ? data.bets : []);
+        setFeedError(false);
+      } catch {
+        if (!controller.signal.aborted) setFeedError(true);
+      } finally {
+        loading = false;
+      }
+    }
+    void refresh();
+    const poll = window.setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, 15000);
+    return () => {
+      controller.abort();
+      window.clearInterval(poll);
+    };
+  }, []);
+
+  return <>
+    <div className="blockbet-arcade" ref={app} />
+    <div className="blockbet-layer" ref={layer} />
+    <div id="toast" className="blockbet-toast" ref={toast} />
+    {slots.page && createPortal(<Routes>
+      <Route path="/game/flip" element={<Navigate to="/game/coinflip" replace />} />
+      <Route path="/game/:id" element={<Play />} />
+      <Route path="/race" element={<Race />} />
+      <Route path="/stats" element={<Stats />} />
+      <Route path="/highlight" element={<HighlightPage />} />
+      <Route path="*" element={null} />
+    </Routes>, slots.page)}
+    {slots.chat && createPortal(<Community compact />, slots.chat)}
+    <Cashier open={walletOpen} onClose={() => setWalletOpen(false)} />
+  </>;
+}
